@@ -1,0 +1,17 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <permission android:name="io.nyxchat.terminal.CONNECT" android:protectionLevel="signature" />
+    <queries><package android:name="io.nyxchat.android" /></queries>
+    <application android:label="NyxChat 终端" android:allowBackup="false"
+        android:icon="@drawable/terminal" android:dataExtractionRules="@xml/extraction"
+        android:usesCleartextTraffic="false" android:fullBackupContent="false">
+        <activity android:name=".TerminalActivity" android:exported="true"
+            android:theme="@android:style/Theme.NoDisplay" android:excludeFromRecents="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <service android:name=".TerminalService" android:exported="true"
+            android:permission="io.nyxchat.terminal.CONNECT" />
+    </application>
+</manifest>

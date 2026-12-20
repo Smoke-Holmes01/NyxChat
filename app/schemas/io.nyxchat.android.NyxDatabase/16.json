@@ -1,0 +1,1432 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 16,
+    "identityHash": "771e037a913c04306bd1ae911df7832d",
+    "entities": [
+      {
+        "tableName": "Provider",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `base` TEXT NOT NULL, `chatPath` TEXT NOT NULL, `modelsPath` TEXT NOT NULL, `encryptedKey` TEXT NOT NULL, `enabled` INTEGER NOT NULL, `protocol` TEXT NOT NULL DEFAULT 'CHAT', `cacheTtl` TEXT, `sealedHeaders` TEXT, `balancePath` TEXT, `balanceField` TEXT, `balanceUnit` TEXT, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "base",
+            "columnName": "base",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "chatPath",
+            "columnName": "chatPath",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "modelsPath",
+            "columnName": "modelsPath",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "encryptedKey",
+            "columnName": "encryptedKey",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "enabled",
+            "columnName": "enabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "protocol",
+            "columnName": "protocol",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'CHAT'"
+          },
+          {
+            "fieldPath": "cacheTtl",
+            "columnName": "cacheTtl",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "sealedHeaders",
+            "columnName": "sealedHeaders",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "balancePath",
+            "columnName": "balancePath",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "balanceField",
+            "columnName": "balanceField",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "balanceUnit",
+            "columnName": "balanceUnit",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "Model",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `provider` TEXT NOT NULL, `remote` TEXT NOT NULL, `alias` TEXT NOT NULL, `window` INTEGER NOT NULL, `vision` INTEGER, `reasoning` INTEGER, `tools` INTEGER, `autoVision` INTEGER, `autoReasoning` INTEGER, `autoTools` INTEGER, `audio` INTEGER, `video` INTEGER, `autoAudio` INTEGER, `autoVideo` INTEGER, `kind` TEXT, `output` TEXT, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "provider",
+            "columnName": "provider",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "remote",
+            "columnName": "remote",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "alias",
+            "columnName": "alias",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "window",
+            "columnName": "window",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "vision",
+            "columnName": "vision",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "reasoning",
+            "columnName": "reasoning",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "tools",
+            "columnName": "tools",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "autoVision",
+            "columnName": "autoVision",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "autoReasoning",
+            "columnName": "autoReasoning",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "autoTools",
+            "columnName": "autoTools",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "audio",
+            "columnName": "audio",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "video",
+            "columnName": "video",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "autoAudio",
+            "columnName": "autoAudio",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "autoVideo",
+            "columnName": "autoVideo",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "output",
+            "columnName": "output",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_Model_provider_remote",
+            "unique": true,
+            "columnNames": [
+              "provider",
+              "remote"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_Model_provider_remote` ON `${TABLE_NAME}` (`provider`, `remote`)"
+          }
+        ]
+      },
+      {
+        "tableName": "Assistant",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `avatar` TEXT NOT NULL, `prompt` TEXT NOT NULL, `model` TEXT, `limit` INTEGER NOT NULL, `stream` INTEGER NOT NULL, `effort` TEXT, `temperature` REAL, `topP` REAL, `maxTokens` INTEGER, `tag` TEXT, `memory` TEXT, `enabledTools` TEXT, `mcp` TEXT, `skillsJson` TEXT, `portrait` TEXT, `wallpaper` TEXT, `animated` INTEGER, `opacity` INTEGER, `memoryTools` INTEGER, `autoMemory` INTEGER, `memoryEpoch` TEXT, `timeHint` INTEGER, `drawing` INTEGER, `imageModel` TEXT, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "avatar",
+            "columnName": "avatar",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "prompt",
+            "columnName": "prompt",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "model",
+            "columnName": "model",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "limit",
+            "columnName": "limit",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "stream",
+            "columnName": "stream",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "effort",
+            "columnName": "effort",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "temperature",
+            "columnName": "temperature",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "topP",
+            "columnName": "topP",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "maxTokens",
+            "columnName": "maxTokens",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "tag",
+            "columnName": "tag",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "memory",
+            "columnName": "memory",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "enabledTools",
+            "columnName": "enabledTools",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "mcp",
+            "columnName": "mcp",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "skillsJson",
+            "columnName": "skillsJson",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "portrait",
+            "columnName": "portrait",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "wallpaper",
+            "columnName": "wallpaper",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "animated",
+            "columnName": "animated",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "opacity",
+            "columnName": "opacity",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "memoryTools",
+            "columnName": "memoryTools",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "autoMemory",
+            "columnName": "autoMemory",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "memoryEpoch",
+            "columnName": "memoryEpoch",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "timeHint",
+            "columnName": "timeHint",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "drawing",
+            "columnName": "drawing",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "imageModel",
+            "columnName": "imageModel",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "Chat",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `assistant` TEXT NOT NULL, `title` TEXT NOT NULL, `updated` INTEGER NOT NULL, `model` TEXT, `provider` TEXT, `boundary` INTEGER NOT NULL, `summary` TEXT NOT NULL, `through` INTEGER NOT NULL, `draft` TEXT NOT NULL, `pictures` TEXT NOT NULL, `revision` INTEGER NOT NULL, `queue` TEXT, `pinned` INTEGER, `created` INTEGER, `customTitle` TEXT, `webMode` TEXT, `memoryFailure` TEXT, `pasted` TEXT, `media` TEXT, `prompt` TEXT, `effort` TEXT, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "assistant",
+            "columnName": "assistant",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "title",
+            "columnName": "title",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updated",
+            "columnName": "updated",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "model",
+            "columnName": "model",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "provider",
+            "columnName": "provider",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "boundary",
+            "columnName": "boundary",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "summary",
+            "columnName": "summary",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "through",
+            "columnName": "through",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "draft",
+            "columnName": "draft",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pictures",
+            "columnName": "pictures",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision",
+            "columnName": "revision",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "queue",
+            "columnName": "queue",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "pinned",
+            "columnName": "pinned",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "created",
+            "columnName": "created",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "customTitle",
+            "columnName": "customTitle",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "webMode",
+            "columnName": "webMode",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "memoryFailure",
+            "columnName": "memoryFailure",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "pasted",
+            "columnName": "pasted",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "media",
+            "columnName": "media",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "prompt",
+            "columnName": "prompt",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "effort",
+            "columnName": "effort",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_Chat_assistant",
+            "unique": false,
+            "columnNames": [
+              "assistant"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_Chat_assistant` ON `${TABLE_NAME}` (`assistant`)"
+          }
+        ]
+      },
+      {
+        "tableName": "Message",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `chat` TEXT NOT NULL, `seq` INTEGER NOT NULL, `role` TEXT NOT NULL, `body` TEXT NOT NULL, `pictures` TEXT NOT NULL, `status` TEXT NOT NULL, `error` TEXT NOT NULL, `source` TEXT NOT NULL, `tokens` INTEGER, `thought` TEXT, `sentAt` INTEGER, `sources` TEXT, `trace` TEXT, `pendingLibrary` TEXT, `pasted` TEXT, `media` TEXT, `imageReview` INTEGER, PRIMARY KEY(`id`), FOREIGN KEY(`chat`) REFERENCES `Chat`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "chat",
+            "columnName": "chat",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "seq",
+            "columnName": "seq",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "role",
+            "columnName": "role",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "body",
+            "columnName": "body",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pictures",
+            "columnName": "pictures",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "error",
+            "columnName": "error",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "source",
+            "columnName": "source",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tokens",
+            "columnName": "tokens",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "thought",
+            "columnName": "thought",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "sentAt",
+            "columnName": "sentAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "sources",
+            "columnName": "sources",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "trace",
+            "columnName": "trace",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "pendingLibrary",
+            "columnName": "pendingLibrary",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "pasted",
+            "columnName": "pasted",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "media",
+            "columnName": "media",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "imageReview",
+            "columnName": "imageReview",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_Message_chat_seq",
+            "unique": true,
+            "columnNames": [
+              "chat",
+              "seq"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_Message_chat_seq` ON `${TABLE_NAME}` (`chat`, `seq`)"
+          },
+          {
+            "name": "index_Message_status",
+            "unique": false,
+            "columnNames": [
+              "status"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_Message_status` ON `${TABLE_NAME}` (`status`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "Chat",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "chat"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "Usage",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`request` TEXT NOT NULL, `chat` TEXT NOT NULL, `source` TEXT NOT NULL, `purpose` TEXT NOT NULL, `tokens` INTEGER, `time` INTEGER NOT NULL, `input` INTEGER, `output` INTEGER, `cached` INTEGER, `elapsed` INTEGER, `replyId` TEXT, PRIMARY KEY(`request`))",
+        "fields": [
+          {
+            "fieldPath": "request",
+            "columnName": "request",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "chat",
+            "columnName": "chat",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "source",
+            "columnName": "source",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "purpose",
+            "columnName": "purpose",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tokens",
+            "columnName": "tokens",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "time",
+            "columnName": "time",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "input",
+            "columnName": "input",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "output",
+            "columnName": "output",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "cached",
+            "columnName": "cached",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "elapsed",
+            "columnName": "elapsed",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "replyId",
+            "columnName": "replyId",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "request"
+          ]
+        }
+      },
+      {
+        "tableName": "Options",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`global` TEXT, `inherit` INTEGER NOT NULL, `auto` INTEGER NOT NULL, `threshold` INTEGER NOT NULL, `background` INTEGER NOT NULL, `notify` INTEGER NOT NULL, `theme` INTEGER NOT NULL, `pasteLimit` INTEGER, `enterSend` INTEGER, `showTime` INTEGER, `showModel` INTEGER, `showTokens` INTEGER, `showAvatar` INTEGER, `fontScale` INTEGER, `replayThought` INTEGER, `nickname` TEXT, `avatar` TEXT, `showUser` INTEGER, `myPortrait` TEXT, `fontFace` TEXT, `modelIcon` INTEGER, `identity` TEXT, `bubbles` INTEGER, `bubbleOpacity` INTEGER, `splitParagraphs` INTEGER, `highlightQuotes` INTEGER, `showWindow` INTEGER, `showCount` INTEGER, `stepCards` INTEGER, `foldThought` INTEGER, `glassInput` INTEGER, `navigation` TEXT, `swipeMap` INTEGER, `followAnswer` INTEGER, `quickModel` TEXT, `ocrModel` TEXT, `memoryModel` TEXT, `imageModel` TEXT, `titlePrompt` TEXT, `ocrPrompt` TEXT, `autoTitle` INTEGER, `proxyType` TEXT, `proxyHost` TEXT, `proxyPort` INTEGER, `userAgent` TEXT, `retryConnect` INTEGER, `web` TEXT, `slot` INTEGER NOT NULL, PRIMARY KEY(`slot`))",
+        "fields": [
+          {
+            "fieldPath": "global",
+            "columnName": "global",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "inherit",
+            "columnName": "inherit",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "auto",
+            "columnName": "auto",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "threshold",
+            "columnName": "threshold",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "background",
+            "columnName": "background",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "notify",
+            "columnName": "notify",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "theme",
+            "columnName": "theme",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pasteLimit",
+            "columnName": "pasteLimit",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "enterSend",
+            "columnName": "enterSend",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "showTime",
+            "columnName": "showTime",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "showModel",
+            "columnName": "showModel",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "showTokens",
+            "columnName": "showTokens",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "showAvatar",
+            "columnName": "showAvatar",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "fontScale",
+            "columnName": "fontScale",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "replayThought",
+            "columnName": "replayThought",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "nickname",
+            "columnName": "nickname",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "avatar",
+            "columnName": "avatar",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "showUser",
+            "columnName": "showUser",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "myPortrait",
+            "columnName": "myPortrait",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "fontFace",
+            "columnName": "fontFace",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "modelIcon",
+            "columnName": "modelIcon",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "identity",
+            "columnName": "identity",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "bubbles",
+            "columnName": "bubbles",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "bubbleOpacity",
+            "columnName": "bubbleOpacity",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "splitParagraphs",
+            "columnName": "splitParagraphs",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "highlightQuotes",
+            "columnName": "highlightQuotes",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "showWindow",
+            "columnName": "showWindow",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "showCount",
+            "columnName": "showCount",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "stepCards",
+            "columnName": "stepCards",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "foldThought",
+            "columnName": "foldThought",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "glassInput",
+            "columnName": "glassInput",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "navigation",
+            "columnName": "navigation",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "swipeMap",
+            "columnName": "swipeMap",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "followAnswer",
+            "columnName": "followAnswer",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "quickModel",
+            "columnName": "quickModel",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "ocrModel",
+            "columnName": "ocrModel",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "memoryModel",
+            "columnName": "memoryModel",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "imageModel",
+            "columnName": "imageModel",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "titlePrompt",
+            "columnName": "titlePrompt",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "ocrPrompt",
+            "columnName": "ocrPrompt",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "autoTitle",
+            "columnName": "autoTitle",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "proxyType",
+            "columnName": "proxyType",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "proxyHost",
+            "columnName": "proxyHost",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "proxyPort",
+            "columnName": "proxyPort",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "userAgent",
+            "columnName": "userAgent",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "retryConnect",
+            "columnName": "retryConnect",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "web",
+            "columnName": "web",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "slot",
+            "columnName": "slot",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "slot"
+          ]
+        }
+      },
+      {
+        "tableName": "Memory",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `owner` TEXT NOT NULL, `category` TEXT NOT NULL, `title` TEXT NOT NULL, `summary` TEXT NOT NULL, `aliases` TEXT NOT NULL, `detail` TEXT NOT NULL, `updated` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "owner",
+            "columnName": "owner",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "category",
+            "columnName": "category",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "title",
+            "columnName": "title",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "summary",
+            "columnName": "summary",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "aliases",
+            "columnName": "aliases",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "detail",
+            "columnName": "detail",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updated",
+            "columnName": "updated",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_Memory_owner",
+            "unique": false,
+            "columnNames": [
+              "owner"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_Memory_owner` ON `${TABLE_NAME}` (`owner`)"
+          }
+        ]
+      },
+      {
+        "tableName": "SearchDocument",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`message` TEXT NOT NULL, `terms` TEXT NOT NULL, `rowid` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, FOREIGN KEY(`message`) REFERENCES `Message`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "message",
+            "columnName": "message",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "terms",
+            "columnName": "terms",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "key",
+            "columnName": "rowid",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "rowid"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_SearchDocument_message",
+            "unique": true,
+            "columnNames": [
+              "message"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_SearchDocument_message` ON `${TABLE_NAME}` (`message`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "Message",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "message"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "MessageFts",
+        "createSql": "CREATE VIRTUAL TABLE IF NOT EXISTS `${TABLE_NAME}` USING FTS4(`terms` TEXT NOT NULL, content=`SearchDocument`)",
+        "fields": [
+          {
+            "fieldPath": "terms",
+            "columnName": "terms",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": []
+        },
+        "ftsVersion": "FTS4",
+        "ftsOptions": {
+          "tokenizer": "simple",
+          "tokenizerArgs": [],
+          "contentTable": "SearchDocument",
+          "languageIdColumnName": "",
+          "matchInfo": "FTS4",
+          "notIndexedColumns": [],
+          "prefixSizes": [],
+          "preferredOrder": "ASC"
+        },
+        "contentSyncTriggers": [
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_MessageFts_BEFORE_UPDATE BEFORE UPDATE ON `SearchDocument` BEGIN DELETE FROM `MessageFts` WHERE `docid`=OLD.`rowid`; END",
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_MessageFts_BEFORE_DELETE BEFORE DELETE ON `SearchDocument` BEGIN DELETE FROM `MessageFts` WHERE `docid`=OLD.`rowid`; END",
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_MessageFts_AFTER_UPDATE AFTER UPDATE ON `SearchDocument` BEGIN INSERT INTO `MessageFts`(`docid`, `terms`) VALUES (NEW.`rowid`, NEW.`terms`); END",
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_MessageFts_AFTER_INSERT AFTER INSERT ON `SearchDocument` BEGIN INSERT INTO `MessageFts`(`docid`, `terms`) VALUES (NEW.`rowid`, NEW.`terms`); END"
+        ]
+      },
+      {
+        "tableName": "WorkArea",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `title` TEXT NOT NULL, `tree` TEXT, `confirmWrites` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "title",
+            "columnName": "title",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tree",
+            "columnName": "tree",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "confirmWrites",
+            "columnName": "confirmWrites",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_WorkArea_tree",
+            "unique": true,
+            "columnNames": [
+              "tree"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_WorkArea_tree` ON `${TABLE_NAME}` (`tree`)"
+          },
+          {
+            "name": "index_WorkArea_title",
+            "unique": true,
+            "columnNames": [
+              "title"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_WorkArea_title` ON `${TABLE_NAME}` (`title`)"
+          }
+        ]
+      },
+      {
+        "tableName": "AreaGrant",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`owner` TEXT NOT NULL, `area` TEXT NOT NULL, `enabled` INTEGER NOT NULL, `automatic` INTEGER NOT NULL, `epoch` TEXT NOT NULL, PRIMARY KEY(`owner`), FOREIGN KEY(`owner`) REFERENCES `Assistant`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`area`) REFERENCES `WorkArea`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "owner",
+            "columnName": "owner",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "area",
+            "columnName": "area",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "enabled",
+            "columnName": "enabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "automatic",
+            "columnName": "automatic",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "epoch",
+            "columnName": "epoch",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "owner"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_AreaGrant_area",
+            "unique": false,
+            "columnNames": [
+              "area"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_AreaGrant_area` ON `${TABLE_NAME}` (`area`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "Assistant",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "owner"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          },
+          {
+            "table": "WorkArea",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "area"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "WorkDirectory",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`chat` TEXT NOT NULL, `owner` TEXT NOT NULL, `path` TEXT NOT NULL, `epoch` TEXT NOT NULL, PRIMARY KEY(`chat`), FOREIGN KEY(`chat`) REFERENCES `Chat`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`owner`) REFERENCES `AreaGrant`(`owner`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "chat",
+            "columnName": "chat",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "owner",
+            "columnName": "owner",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "path",
+            "columnName": "path",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "epoch",
+            "columnName": "epoch",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "chat"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_WorkDirectory_owner",
+            "unique": false,
+            "columnNames": [
+              "owner"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_WorkDirectory_owner` ON `${TABLE_NAME}` (`owner`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "Chat",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "chat"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          },
+          {
+            "table": "AreaGrant",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "owner"
+            ],
+            "referencedColumns": [
+              "owner"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "McpLogin",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `owner` TEXT NOT NULL, `sealed` TEXT NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`owner`) REFERENCES `Assistant`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "owner",
+            "columnName": "owner",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sealed",
+            "columnName": "sealed",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_McpLogin_owner",
+            "unique": false,
+            "columnNames": [
+              "owner"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_McpLogin_owner` ON `${TABLE_NAME}` (`owner`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "Assistant",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "owner"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "ChatGptLogin",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `sealed` TEXT NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`id`) REFERENCES `Provider`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sealed",
+            "columnName": "sealed",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "Provider",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '771e037a913c04306bd1ae911df7832d')"
+    ]
+  }
+}

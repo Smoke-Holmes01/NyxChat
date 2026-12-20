@@ -1,0 +1,44 @@
+/.gradle/
+/dist/
+**/build/
+.idea/
+.kotlin/
+local.properties
+*.jks
+*.keystore
+*.apk
+*.log
+*.hprof
+*.iml
+__pycache__/
+# Local exports of private planning sessions
+/docs/*NyxChat*Android*应用*.md
+
+# Keep credentials and device exports out of source control.
+.env
+.env.*
+*.p12
+*.pfx
+*.dpapi
+*.pem
+*.key
+*.aab
+*.apks
+*.idsig
+*.db
+*.db-*
+*.sqlite
+*.zip
+keystore.properties
+signing.properties
+google-services.json
+# Local design and historical verification notes
+/docs/internal-version-notes.md
+/docs/architecture.md
+/docs/feature-inventory.md
+/docs/first-apk.md
+/docs/rc1.md
+/docs/test-report.md
+/docs/verification.md
+/docs/design/
+/tools/check_inventory.py

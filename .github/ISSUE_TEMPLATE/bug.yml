@@ -1,0 +1,32 @@
+name: 问题反馈
+description: 记录复现步骤、预期结果和设备环境
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: "请勿公开密钥、账号、完整 ZIP、授权链接或私人对话。截图请先遮挡敏感信息。"
+  - type: input
+    id: version
+    attributes:
+      label: NyxChat 版本、Android 版本与设备型号
+      placeholder: 例如 v0.9.6，Android 15，Pixel 8
+    validations:
+      required: true
+  - type: input
+    id: provider
+    attributes:
+      label: 涉及的协议与模型（如适用）
+      placeholder: 只填协议和模型名，勿粘贴密钥
+  - type: textarea
+    id: steps
+    attributes:
+      label: 如何重现
+      description: 从哪个页面开始，做了哪些操作？
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: 预期结果与实际表现
+    validations:
+      required: true

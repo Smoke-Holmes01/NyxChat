@@ -1,0 +1,12 @@
+gradlew text eol=lf
+gradlew.bat text eol=crlf
+*.jar binary
+*.png binary
+*.so binary
+*.woff2 binary
+terminal/src/main/assets/linux/aarch64 binary
+terminal/src/main/assets/linux/x86_64* binary
+*.md text eol=lf
+*.yml text eol=lf
+.gitattributes text eol=lf
+.gitignore text eol=lf

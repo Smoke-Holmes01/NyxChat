@@ -1,0 +1,3 @@
+<resources>
+    <string name="phone_description">仅在你从聊天中选择应用并按次确认时，协助读取界面、分享窗口截图或操作控件。分享前会预览，要发送的内容会交给所选 AI 模型。不要在登录、支付或涉及隐私的页面使用。可随时停止或在这里关闭服务。</string>
+</resources>
