@@ -46,7 +46,7 @@ class AssistantScreenTest {
         rule.waitForIdle()
     }
 
-    @Test fun drawingOverrideOnlyOffersCompatibleEnabledProviders() {
+    @Test fun drawingOverrideOnlyEnablesCompatibleProviders() {
         setup()
         val good = Provider(name = "兼容样例")
         val wrong = Provider(name = "协议样例").switchTo(Protocol.CLAUDE)
@@ -70,8 +70,14 @@ class AssistantScreenTest {
             find(hasText("选择模型"))
             find(hasSetTextAction() and hasText("筛选服务商或模型…")).performTextReplacement("样例")
             find(hasText(art.remote))
-            for (item in excluded) rule.onNodeWithText(item.remote).assertDoesNotExist()
-            tap(art.remote)
+            var query = "样例"
+            for (item in excluded) {
+                find(hasSetTextAction() and hasText(query)).performTextReplacement(item.remote)
+                find(hasText(item.remote) and !hasSetTextAction()).assertIsNotEnabled()
+                query = item.remote
+            }
+            find(hasSetTextAction() and hasText(query)).performTextReplacement(art.remote)
+            find(hasText(art.remote) and !hasSetTextAction()).performSemanticsAction(SemanticsActions.OnClick)
             find(dialog and hasText("兼容样例 · demo-drawing"))
             button("保存")
             rule.waitUntil(8000) { dao.assistant(owner.id)?.imageModel == art.id }

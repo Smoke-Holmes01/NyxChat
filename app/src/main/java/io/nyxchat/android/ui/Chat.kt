@@ -6,9 +6,17 @@ import android.content.Context
 import android.content.Intent
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.getSelectedText
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.CircleShape
@@ -30,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
@@ -80,6 +89,9 @@ fun ChatScreen(vm: Workspace, onOpenDrawer: () -> Unit) {
     var tool by remember { mutableStateOf("") }
     var metrics by remember { mutableStateOf<Message?>(null) }
     var showMoreMenu by remember { mutableStateOf(false) }
+    var inspectApprovalTick by remember { mutableIntStateOf(0) }
+    val approvals by vm.engine.approvals.collectAsState()
+    val pendingChatApproval = approvals[chat.id]
 
     val latest = items.lastOrNull { it.role == USER }
     val state = rememberLazyListState()
@@ -288,6 +300,11 @@ fun ChatScreen(vm: Workspace, onOpenDrawer: () -> Unit) {
                                 onRewind = { rewind = m },
                                 retry = retry,
                                 onDelete = if (work == null) ({ deleteMsg = m }) else null,
+                                pendingApproval = if (last && m.role == BOT) pendingChatApproval else null,
+                                onQuickApprove = { appr -> vm.engine.answer(appr, Answer(true)) },
+                                onQuickDeny = { appr, reason -> vm.engine.answer(appr, Answer(false, reason)) },
+                                onQuickAskSubmit = { appr, values -> vm.engine.answer(appr, Answer(true, values = values)) },
+                                onInspectApproval = { inspectApprovalTick++ },
                             )
                         }
                     }
@@ -300,8 +317,7 @@ fun ChatScreen(vm: Workspace, onOpenDrawer: () -> Unit) {
             }
 
             PhoneBanner(vm, chat)
-            val approvals by vm.engine.approvals.collectAsState()
-            approvals[chat.id]?.let { ApprovalCard(vm, it) }
+            pendingChatApproval?.let { ApprovalCard(vm, it, inspectApprovalTick) }
             if (activeProvider?.protocol == Protocol.CHATGPT && activeProvider.enabled) ManagePlan(vm, active = true)
             // Screen 02/03 Floating Composer Card
             Composer(
@@ -315,7 +331,7 @@ fun ChatScreen(vm: Workspace, onOpenDrawer: () -> Unit) {
                 drawingImages = if (owner.drawing == true || chat.draft.needsImageReview()) numbered else null,
                 drawingBoundary = drawingBoundary,
                 usedTokens = items.lastOrNull { it.tokens != null }?.tokens,
-                contextWindow = activeModel?.window ?: 0,
+                contextWindow = activeModel?.effectiveWindow() ?: 0,
                 target = if (activeModel != null && activeProvider != null) Target(activeModel, activeProvider) else null,
                 onOpenModelPicker = { showModelPicker = true },
                 onOpenThinking = { showThinking = true },
@@ -634,6 +650,75 @@ private fun CompactActionIcon(icon: ImageVector, label: String, onClick: () -> U
     }
 }
 
+private val BubbleMainCorner = 24.dp
+private val BubbleTailCorner = 6.dp
+private val BubblePressedCorner = 14.dp
+
+/**
+ * 9527-style message bubble: 24.dp rounded corners with the top corner closest to the speaker
+ * tightened to 6.dp, touch-safe [clipDrawing] so >8192px tall messages remain interactive,
+ * and subtle press corner feedback when clickable.
+ */
+@Composable
+private fun ChatMessageBubble(
+    isUser: Boolean,
+    bubblesEnabled: Boolean,
+    backgroundColor: Color,
+    border: BorderStroke?,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    if (!bubblesEnabled) {
+        Column(
+            modifier = modifier.padding(vertical = 2.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            content = content,
+        )
+        return
+    }
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val animatedCorner by androidx.compose.animation.core.animateDpAsState(
+        targetValue = if (pressed && onClick != null) BubblePressedCorner else BubbleMainCorner,
+        label = "bubble_corner",
+    )
+    val shape = if (isUser) {
+        RoundedCornerShape(
+            topStart = animatedCorner,
+            topEnd = BubbleTailCorner,
+            bottomEnd = animatedCorner,
+            bottomStart = animatedCorner,
+        )
+    } else {
+        RoundedCornerShape(
+            topStart = BubbleTailCorner,
+            topEnd = animatedCorner,
+            bottomEnd = animatedCorner,
+            bottomStart = animatedCorner,
+        )
+    }
+    Column(
+        modifier = modifier
+            .widthIn(max = 680.dp)
+            .clipDrawing(shape = shape, backgroundColor = backgroundColor, border = border)
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(
+                        interactionSource = interaction,
+                        indication = ripple(),
+                        onClick = onClick,
+                    )
+                } else {
+                    Modifier
+                },
+            )
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        content = content,
+    )
+}
+
 @Composable
 private fun Bubble(
     m: Message,
@@ -650,6 +735,11 @@ private fun Bubble(
     onRewind: () -> Unit,
     retry: (() -> Unit)?,
     onDelete: (() -> Unit)?,
+    pendingApproval: Approval? = null,
+    onQuickApprove: ((Approval) -> Unit)? = null,
+    onQuickDeny: ((Approval, String) -> Unit)? = null,
+    onQuickAskSubmit: ((Approval, List<String>) -> Unit)? = null,
+    onInspectApproval: (() -> Unit)? = null,
 ) {
     val me = m.role == USER
     val scheme = MaterialTheme.colorScheme
@@ -667,169 +757,362 @@ private fun Bubble(
     var selecting by remember(m.id) { mutableStateOf(false) }
     if (selecting) SelectMessageText(m.body) { selecting = false }
 
+    val bubbles = options.bubbles != false
+    val bubbleAlpha = (options.bubbleOpacity ?: 100) / 100f
+    val baseFill = if (me) tokens.userBubbleBg else tokens.glassSurfaceStrong
+    val bubbleFill = baseFill.copy(alpha = (baseFill.alpha * bubbleAlpha).coerceIn(0f, 1f))
+    val bubbleBorder = when {
+        found -> BorderStroke(2.dp, scheme.primary)
+        !bubbles -> null
+        me -> BorderStroke(1.dp, tokens.lavender.copy(alpha = 0.72f))
+        else -> BorderStroke(1.dp, glassBorderBrush(tokens))
+    }
+    val streaming = !me && m.status == RUNNING
+    val steps = remember(m.trace) { m.steps() }
+
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val scaledDensity = remember(density, options.fontScale) {
+        androidx.compose.ui.unit.Density(
+            density.density,
+            density.fontScale * (options.fontScale ?: 100) / 100f,
+        )
+    }
+
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = if (me) Alignment.End else Alignment.Start,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        // 9527-style 28.dp Avatar & Identity Row
         if (me && options.showUser == true) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(options.nickname.orEmpty().ifBlank { "我" }, style = MaterialTheme.typography.labelLarge)
-                if (options.myPortrait != null) AsyncImage(pictures.file(options.myPortrait), "我的头像",
-                    Modifier.size(24.dp).clip(CircleShape), contentScale = ContentScale.Crop)
-                else if (!options.avatar.isNullOrBlank()) Text(options.avatar)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            ) {
+                Text(
+                    options.nickname.orEmpty().ifBlank { "我" },
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                if (options.myPortrait != null) {
+                    AsyncImage(
+                        pictures.file(options.myPortrait),
+                        "我的头像",
+                        Modifier.size(28.dp).clip(CircleShape),
+                        contentScale = ContentScale.Crop,
+                    )
+                } else if (!options.avatar.isNullOrBlank()) {
+                    Surface(shape = CircleShape, color = scheme.primaryContainer, modifier = Modifier.size(28.dp)) {
+                        Box(contentAlignment = Alignment.Center) { Text(options.avatar) }
+                    }
+                }
             }
         }
         if (!me) {
-            val assistant = options.identity != "model"
-            val model = options.identity != "assistant"
-            Row(verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.padding(bottom = 6.dp, start = 2.dp)) {
-                if (assistant && options.showAvatar != false) AssistantAvatarBadge(owner, 22.dp)
-                if (assistant) Text(owner.name, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                if (model && options.modelIcon != false) {
+            val showAssistant = options.identity != "model"
+            val showModel = options.identity != "assistant"
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(start = 2.dp),
+            ) {
+                if (showAssistant && options.showAvatar != false) {
+                    AssistantAvatarBadge(owner, 28.dp)
+                } else if (!showAssistant && showModel && options.modelIcon != false) {
                     val icon = remember(m.source) { brandIcon(m.source.substringAfter(" · ")) ?: brandIcon(m.source) }
-                    if (icon != null) BrandImage(icon, m.source, 20.dp)
-                    else Icon(NyxIcons.ModelNodes, "模型图标", Modifier.size(18.dp))
+                    if (icon != null) BrandImage(icon, m.source, 26.dp)
+                    else Icon(NyxIcons.ModelNodes, "模型图标", Modifier.size(22.dp))
                 }
-                if (model && options.showModel != false && m.source.isNotBlank()) {
-                    Text(if (assistant) "· ${m.source}" else m.source, color = scheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (showAssistant) {
+                    Text(owner.name, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                }
+                if (showAssistant && showModel && options.modelIcon != false) {
+                    val icon = remember(m.source) { brandIcon(m.source.substringAfter(" · ")) ?: brandIcon(m.source) }
+                    if (icon != null) BrandImage(icon, m.source, 18.dp)
+                    else Icon(NyxIcons.ModelNodes, "模型图标", Modifier.size(17.dp))
+                }
+                if (showModel && options.showModel != false && m.source.isNotBlank()) {
+                    Text(
+                        text = if (showAssistant) "· ${m.source}" else m.source,
+                        color = if (showAssistant) scheme.onSurfaceVariant else scheme.onSurface,
+                        style = if (showAssistant) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelLarge,
+                        fontWeight = if (showAssistant) FontWeight.Normal else FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }
 
-        val bubbles = options.bubbles != false
-        val split = bubbles && options.splitParagraphs == true && m.status != RUNNING
-        val streaming = !me && m.status == RUNNING
-        val steps = remember(m.trace) { m.steps() }
-        val parts = remember(m.body, split) {
-            if (split) m.body.paragraphs() else listOf(m.body)
-        }
-        parts.forEachIndexed { index, body ->
-            if (index > 0) Spacer(Modifier.height(6.dp))
-            val bubbleAlpha = (options.bubbleOpacity ?: 100) / 100f
-            val baseFill = if (me) tokens.userBubbleBg else tokens.glassSurfaceStrong
-            ReadingSurface(
-                tall = remember(body) { body.needsSlices() },
-                color = if (!bubbles) Color.Transparent else baseFill.copy(alpha = (baseFill.alpha * bubbleAlpha).coerceIn(0f, 1f)),
-                shape = RoundedCornerShape(
-                    topStart = 20.dp,
-                    topEnd = 20.dp,
-                    bottomStart = if (me) 20.dp else 6.dp,
-                    bottomEnd = if (me) 6.dp else 20.dp,
-                ),
-                border = when {
-                    found -> BorderStroke(2.dp, scheme.primary)
-                    !bubbles -> null
-                    me -> BorderStroke(1.dp, tokens.lavender.copy(alpha = 0.72f))
-                    else -> BorderStroke(1.dp, glassBorderBrush(tokens))
-                },
-                shadowElevation = if (bubbles && !tokens.isDark) 2.dp else 0.dp,
-                modifier = Modifier.widthIn(max = 680.dp),
-            ) {
-                Column(
-                    modifier = if (bubbles) Modifier.padding(horizontal = 14.dp, vertical = 12.dp) else Modifier.padding(4.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+        if (me) {
+            // User attachments & uploaded photos sit neatly above the staggered user bubble
+            if (m.pasted != null || m.media != null) {
+                Box(Modifier.padding(start = 24.dp)) {
+                    Attachments(m.pasted, m.media, pictures)
+                }
+            }
+            if (m.pictures.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .padding(start = 24.dp)
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    if (index == 0 && m.imageReview == true) {
+                    numbers.forEach { numbered ->
+                        val photo = pictures.file(numbered.file)
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            AsyncImage(
+                                model = photo,
+                                contentDescription = "查看图片",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(88.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .border(1.dp, tokens.cardBorder, RoundedCornerShape(14.dp))
+                                    .clickable { preview = photo },
+                            )
+                            Text("图 ${numbered.number}", style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+            }
+            if (m.body.isNotEmpty() || m.imageReview == true) {
+                ChatMessageBubble(
+                    isUser = true,
+                    bubblesEnabled = bubbles,
+                    backgroundColor = bubbleFill,
+                    border = bubbleBorder,
+                    modifier = Modifier.padding(start = 24.dp).animateContentSize(),
+                ) {
+                    if (m.imageReview == true) {
                         Text("图号已变化，请先编辑提问并核对改图参考。", color = scheme.error, style = MaterialTheme.typography.bodySmall)
                     }
-                    if (index == 0) Attachments(m.pasted, m.media, pictures)
-                    if (index == 0 && m.pictures.isNotEmpty()) {
-                        Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            numbers.forEach { numbered ->
-                                val photo = pictures.file(numbered.file)
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    AsyncImage(
-                                        model = photo,
-                                        contentDescription = "查看图片",
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier
-                                            .size(96.dp)
-                                            .clip(RoundedCornerShape(14.dp))
-                                            .border(1.dp, tokens.cardBorder, RoundedCornerShape(14.dp))
-                                            .clickable { preview = photo },
-                                    )
-                                    Text("图 ${numbered.number}", style = MaterialTheme.typography.labelSmall)
+                    if (m.body.isNotEmpty()) {
+                        CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides scaledDensity) {
+                            val textColor = if (bubbles) scheme.onPrimaryContainer else scheme.onSurface
+                            val styled = remember(m.body, options.highlightQuotes, scheme.tertiary) {
+                                AnnotatedString(m.body).markQuotes(options.highlightQuotes == true, scheme.tertiary)
+                            }
+                            SelectionContainer {
+                                ReadingText(styled, font, textColor)
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            // Assistant message: chronological blocks matching rikkahub 9527
+            if (m.pasted != null || m.media != null) {
+                Attachments(m.pasted, m.media, pictures)
+            }
+            val messageBlocks = remember(m.body, m.thought, m.status, steps, numbers, receiving) {
+                groupMessageBlocks(m, steps, numbers, receiving)
+            }
+
+            if (streaming && messageBlocks.isEmpty()) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(vertical = 4.dp, horizontal = 2.dp),
+                ) {
+                    DotLoading(size = 10.dp)
+                    Text(
+                        text = if (receiving) "接收工具参数…" else "正在生成…",
+                        modifier = Modifier.shimmerLabel(true),
+                        color = scheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+
+            CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides scaledDensity) {
+                messageBlocks.forEachIndexed { blockIdx, block ->
+                    key(block.key) {
+                        when (block) {
+                            is MessageBlock.Thinking -> {
+                                ThinkingBlockView(
+                                    m = m,
+                                    cotSteps = block.steps,
+                                    options = options,
+                                    font = font,
+                                    pendingApproval = pendingApproval,
+                                    onQuickApprove = onQuickApprove,
+                                    onQuickDeny = onQuickDeny,
+                                    onQuickAskSubmit = onQuickAskSubmit,
+                                    onInspectApproval = onInspectApproval,
+                                )
+                            }
+
+                            is MessageBlock.Chart -> {
+                                ChartCardBlock(data = block.data)
+                            }
+
+                            is MessageBlock.GeneratedImages -> {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    block.images.forEach { numbered ->
+                                        val photo = pictures.file(numbered.file)
+                                        Box {
+                                            AsyncImage(
+                                                model = photo,
+                                                contentDescription = "查看生成图片",
+                                                contentScale = ContentScale.Fit,
+                                                modifier = Modifier
+                                                    .sizeIn(maxWidth = 300.dp, maxHeight = 300.dp)
+                                                    .clip(RoundedCornerShape(18.dp))
+                                                    .border(1.dp, tokens.cardBorder, RoundedCornerShape(18.dp))
+                                                    .clickable { preview = photo },
+                                            )
+                                            Surface(
+                                                shape = RoundedCornerShape(8.dp),
+                                                color = Color(0xBF131218),
+                                                modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
+                                            ) {
+                                                Text(
+                                                    "图 ${numbered.number}",
+                                                    color = Color.White,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            is MessageBlock.Prose -> {
+                                val split = bubbles && options.splitParagraphs == true && !block.isTrailingStream
+                                val parts = remember(block.text, split) {
+                                    if (split) block.text.paragraphs() else listOf(block.text)
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    parts.forEachIndexed { partIdx, partText ->
+                                        val isActiveCursor = block.isTrailingStream &&
+                                            blockIdx == messageBlocks.lastIndex &&
+                                            partIdx == parts.lastIndex &&
+                                            !receiving &&
+                                            !steps.hasActiveTool()
+                                        ChatMessageBubble(
+                                            isUser = false,
+                                            bubblesEnabled = bubbles,
+                                            backgroundColor = bubbleFill,
+                                            border = bubbleBorder,
+                                        ) {
+                                            Markdown(
+                                                text = partText,
+                                                highlightQuotes = options.highlightQuotes == true,
+                                                font = font,
+                                                sourceCount = sources.size,
+                                                streaming = block.isTrailingStream && partIdx == parts.lastIndex,
+                                                cursor = isActiveCursor,
+                                                textColor = scheme.onSurface,
+                                            ) { sourceNumber = it }
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
-                    if (index == 0 && !me) ReplySteps(m, steps, options, receiving)
-                    val density = androidx.compose.ui.platform.LocalDensity.current
-                    CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides
-                        androidx.compose.ui.unit.Density(density.density, density.fontScale * (options.fontScale ?: 100) / 100f)) {
-                        if (body.isNotEmpty() || parts.size > 1) {
-                            if (me) {
-                                val styled = remember(body, options.highlightQuotes) {
-                                    AnnotatedString(body).markQuotes(options.highlightQuotes == true)
-                                }
-                                ReadingText(styled, font, if (bubbles) scheme.onPrimaryContainer else scheme.onSurface)
-                            } else {
-                                Markdown(body, options.highlightQuotes == true, font, sources.size,
-                                    streaming = streaming, cursor = streaming && !receiving && !steps.hasActiveTool()
-                                ) { sourceNumber = it }
-                            }
-                        }
-                    }
-                    if (index == parts.lastIndex) MessageSources(sources)
-                    if (index == parts.lastIndex && m.error.isNotEmpty()) {
-                        Text(m.error, color = scheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+
+            if (streaming && messageBlocks.isNotEmpty() && messageBlocks.last() is MessageBlock.Thinking &&
+                !receiving && !steps.hasActiveTool() && steps.isNotEmpty()
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp),
+                ) {
+                    DotLoading(size = 10.dp)
+                    Text(
+                        text = "整理结果…",
+                        modifier = Modifier.shimmerLabel(true),
+                        color = scheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+
+            MessageSources(sources)
+
+            if (m.error.isNotEmpty()) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = tokens.softErrorBg,
+                    border = BorderStroke(1.dp, tokens.softErrorFg.copy(alpha = 0.35f)),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(NyxIcons.AlertCircle, null, tint = tokens.softErrorFg, modifier = Modifier.size(16.dp))
+                        Text(m.error, color = tokens.softErrorFg, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
         }
 
-        if (streaming) return@Column
-        val details = listOfNotNull(
-            m.sentAt?.takeIf { options.showTime == true }?.let { android.text.format.DateFormat.format("MM-dd HH:mm", it).toString() },
-            m.tokens?.takeIf { options.showTokens == true }?.let { "$it Token" }
-        )
-        if (details.isNotEmpty()) Text(details.joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
-        // Compact icon action row underneath bubble
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(top = 2.dp),
+        AnimatedVisibility(
+            visible = !streaming,
+            enter = slideInVertically { it / 2 } + fadeIn(),
+            exit = slideOutVertically { it / 2 } + fadeOut(),
         ) {
-            if (m.body.isNotEmpty()) {
-                CompactActionIcon(NyxIcons.Copy, "复制") { copyText(context, m.body) }
-                CompactActionIcon(NyxIcons.Share, "分享文字") { shareText(context, m.body) }
-                if (!me && m.status == COMPLETE) PreviewButton(m.body, ReadMode.PAGE, icon = true)
-                if (!me && m.status == COMPLETE) CompactActionIcon(NyxIcons.ChartStats, "回答用量", usage)
-            }
-            if (me) {
-                CompactActionIcon(
-                    icon = if (latest) NyxIcons.Edit else NyxIcons.Rewind,
-                    label = if (latest) "编辑" else "↩ 返回",
-                    onClick = onRewind,
+            Column(
+                horizontalAlignment = if (me) Alignment.End else Alignment.Start,
+            ) {
+                val details = listOfNotNull(
+                    m.sentAt?.takeIf { options.showTime == true }?.let { android.text.format.DateFormat.format("MM-dd HH:mm", it).toString() },
+                    m.tokens?.takeIf { options.showTokens == true }?.let { "$it Token" },
                 )
-            }
-            if (retry != null) {
-                CompactActionIcon(NyxIcons.Refresh, if (m.status == COMPLETE && !me) "重新生成" else "重试", retry)
-            }
-            if (onDelete != null || (m.status != RUNNING && m.body.isNotEmpty())) {
-                Box {
-                    CompactActionIcon(NyxIcons.MoreVert, "更多操作") { more = true }
-                    DropdownMenu(
-                        expanded = more,
-                        onDismissRequest = { more = false },
-                        containerColor = tokens.glassSheetBg,
-                        shape = RoundedCornerShape(16.dp),
-                    ) {
-                        if (m.body.isNotEmpty()) DropdownMenuItem(
-                            text = { Text("选取原文") },
-                            leadingIcon = { Icon(NyxIcons.Copy, null, modifier = Modifier.size(16.dp)) },
-                            onClick = { more = false; selecting = true },
+                if (details.isNotEmpty()) {
+                    Text(
+                        details.joinToString(" · "),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.onSurfaceVariant,
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(top = 2.dp),
+                ) {
+                    if (m.body.isNotEmpty()) {
+                        CompactActionIcon(NyxIcons.Copy, "复制") { copyText(context, m.body) }
+                        CompactActionIcon(NyxIcons.Share, "分享文字") { shareText(context, m.body) }
+                        if (!me && m.status == COMPLETE) PreviewButton(m.body, ReadMode.PAGE, icon = true)
+                        if (!me && m.status == COMPLETE) CompactActionIcon(NyxIcons.ChartStats, "回答用量", usage)
+                    }
+                    if (me) {
+                        CompactActionIcon(
+                            icon = if (latest) NyxIcons.Edit else NyxIcons.Rewind,
+                            label = if (latest) "编辑" else "↩ 返回",
+                            onClick = onRewind,
                         )
-                        if (onDelete != null) DropdownMenuItem(
-                            text = { Text("删除消息", color = scheme.error) },
-                            leadingIcon = { Icon(NyxIcons.Delete, null, tint = scheme.error, modifier = Modifier.size(16.dp)) },
-                            onClick = { more = false; onDelete() },
-                        )
+                    }
+                    if (retry != null) {
+                        CompactActionIcon(NyxIcons.Refresh, if (m.status == COMPLETE && !me) "重新生成" else "重试", retry)
+                    }
+                    if (onDelete != null || (m.status != RUNNING && m.body.isNotEmpty())) {
+                        Box {
+                            CompactActionIcon(NyxIcons.MoreVert, "更多操作") { more = true }
+                            DropdownMenu(
+                                expanded = more,
+                                onDismissRequest = { more = false },
+                                containerColor = tokens.glassSheetBg,
+                                shape = RoundedCornerShape(16.dp),
+                            ) {
+                                if (m.body.isNotEmpty()) DropdownMenuItem(
+                                    text = { Text("选取原文") },
+                                    leadingIcon = { Icon(NyxIcons.Copy, null, modifier = Modifier.size(16.dp)) },
+                                    onClick = { more = false; selecting = true },
+                                )
+                                if (onDelete != null) DropdownMenuItem(
+                                    text = { Text("删除消息", color = scheme.error) },
+                                    leadingIcon = { Icon(NyxIcons.Delete, null, tint = scheme.error, modifier = Modifier.size(16.dp)) },
+                                    onClick = { more = false; onDelete() },
+                                )
+                            }
+                        }
                     }
                 }
             }

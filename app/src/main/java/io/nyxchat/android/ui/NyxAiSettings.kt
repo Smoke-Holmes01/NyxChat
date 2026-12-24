@@ -69,7 +69,7 @@ internal fun NyxAiSettings(vm: Workspace) {
             Button({ run { sync() } }, Modifier.fillMaxWidth(), enabled = !busy) { Text("刷新模型") }
             if (available.isEmpty() && !busy && message.isBlank()) Text("暂无可用模型")
             available.take(6).forEach { Text(it.label(),style = MaterialTheme.typography.bodyMedium) }
-            if (available.size > 6) Text("共 ${available.size} 个模型，可在聊天页切换")
+            if (available.size > 6) Text("共 ${available.size} 个模型")
             TextButton({ run {
                 val ok = client.logout()
                 if (!ok) error = "已在本机退出，服务端登录状态撤销未确认"

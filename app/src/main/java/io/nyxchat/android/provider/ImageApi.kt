@@ -37,7 +37,7 @@ suspend fun OpenAI.draw(target: Target, drawing: Drawing, pictures: Pictures): P
         }
         parts.build()
     }
-    val request = target.provider.authorize(url, Vault.open(target.provider)).post(body).build()
+    val request = authorized(target.provider, url, Vault.open(target.provider)).post(body).build()
     return perform(request) { response ->
         val limit = 16L * 1024 * 1024
         if (response.contentLength() > limit || response.source().request(limit + 1)) throw Problem("绘图响应超过 16 MiB")

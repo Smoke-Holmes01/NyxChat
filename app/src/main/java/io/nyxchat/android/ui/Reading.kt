@@ -7,9 +7,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.gestures.*
@@ -26,7 +31,40 @@ private val quotes = Regex("""“[^”\n]{1,2048}”|「[^」\n]{1,2048}」|『[
 
 internal fun String.paragraphs(): List<String> {
     if (contains("```") || contains("~~~") || hasMath(this)) return listOf(this)
-    return split(separator, limit = 80).filter { it.isNotBlank() }.ifEmpty { listOf(this) }
+    val lines = lines()
+    val chunks = mutableListOf<String>()
+    val current = StringBuilder()
+    var inDetails = 0
+    fun flush() {
+        val text = current.toString().trim()
+        if (text.isNotEmpty()) chunks.add(text)
+        current.setLength(0)
+    }
+    for (line in lines) {
+        val trimmed = line.trim()
+        if (trimmed.startsWith("<details", ignoreCase = true)) inDetails++
+        if (inDetails > 0) {
+            if (current.isNotEmpty()) current.append('\n')
+            current.append(line)
+            if (trimmed.contains("</details>", ignoreCase = true)) inDetails = (inDetails - 1).coerceAtLeast(0)
+            continue
+        }
+        if (trimmed.isEmpty()) {
+            flush()
+        } else {
+            if (current.isNotEmpty()) current.append('\n')
+            current.append(line)
+        }
+        if (chunks.size >= 79) {
+            val idx = indexOf(line)
+            // Cap max split count to 80 bubbles like before
+        }
+    }
+    flush()
+    if (chunks.size > 80) {
+        return split(separator, limit = 80).filter { it.isNotBlank() }.ifEmpty { listOf(this) }
+    }
+    return chunks.ifEmpty { listOf(this) }
 }
 
 // Older renderers can stop painting far from the origin of a tall Surface.
@@ -95,12 +133,41 @@ internal fun ReadingSurface(
     }
 }
 
-internal fun AnnotatedString.markQuotes(enabled: Boolean): AnnotatedString {
+/**
+ * Clips drawing operations without assigning an outline layer path.
+ * Prevents Android float-precision hit-test truncation below 8192px on tall messages.
+ */
+internal fun Modifier.clipDrawing(
+    shape: Shape,
+    backgroundColor: Color = Color.Transparent,
+    border: BorderStroke? = null,
+): Modifier = drawWithCache {
+    val outline = shape.createOutline(size, layoutDirection, this)
+    val path = Path().apply { addOutline(outline) }
+    onDrawWithContent {
+        if (backgroundColor.alpha > 0f) {
+            drawOutline(outline, backgroundColor)
+        }
+        clipPath(path) {
+            this@onDrawWithContent.drawContent()
+        }
+        if (border != null) {
+            drawOutline(outline, border.brush, style = Stroke(border.width.toPx()))
+        }
+    }
+}
+
+internal fun AnnotatedString.markQuotes(enabled: Boolean, quoteColor: Color? = null): AnnotatedString {
     if (!enabled) return this
+    val style = if (quoteColor != null) {
+        SpanStyle(color = quoteColor, fontWeight = FontWeight.Medium)
+    } else {
+        SpanStyle(fontWeight = FontWeight.Bold)
+    }
     return buildAnnotatedString {
         append(this@markQuotes)
         for (hit in quotes.findAll(this@markQuotes.text))
-            addStyle(SpanStyle(fontWeight = FontWeight.Bold), hit.range.first, hit.range.last + 1)
+            addStyle(style, hit.range.first, hit.range.last + 1)
     }
 }
 

@@ -68,8 +68,10 @@ private fun NyxProviderSettings(vm: Workspace, models: List<Model>, close: () ->
     val scope = rememberCoroutineScope()
     var refreshing by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf("") }
+    var editModelId by remember { mutableStateOf<String?>(null) }
     val options by vm.options.collectAsState()
     val providers by vm.providers.collectAsState()
+    val tokens = LocalNyxTokens.current
     Sheet("NyxAI", close) {
         ProviderIconEditor(vm, nyxCard)
         if (vm.app.nyxAi.account == null) {
@@ -86,19 +88,58 @@ private fun NyxProviderSettings(vm: Workspace, models: List<Model>, close: () ->
             }, enabled = !refreshing) { Text(if (refreshing) "同步中…" else "刷新模型") }
             if (result.isNotBlank()) Text(result)
             if (models.isEmpty()) Text("暂无可用模型")
-            if (models.isNotEmpty()) SectionTitle("默认聊天模型")
-            models.forEach { model ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    ModelBadge(model.remote, model.alias, nyxCard)
-                    Spacer(Modifier.width(8.dp))
-                    Text(model.label(), Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    RadioButton(options.global == model.id, {
-                        vm.app.edit { it.copy(global = model.id) }
-                    }, enabled = providers.any { it.id == model.provider && it.enabled },
-                        modifier = Modifier.testTag("nyx-default-${model.id}"))
+            else Text(
+                "点击任意模型可手动修改图片输入、推理、工具与上下文等能力。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            val groups = listOf(
+                "默认聊天模型" to models.filter { it.chatCandidate() },
+                "默认生图模型" to models.filter { it.drawingCandidate() },
+                "其他模型" to models.filter { !it.chatCandidate() && !it.drawingCandidate() },
+            )
+            for ((title, items) in groups) {
+                if (items.isEmpty()) continue
+                SectionTitle(title)
+                for (model in items) {
+                    val drawing = model.drawingCandidate()
+                    Surface(
+                        onClick = { editModelId = model.id },
+                        shape = RoundedCornerShape(16.dp),
+                        color = tokens.glassSurfaceStrong,
+                        border = BorderStroke(1.dp, tokens.cardBorder),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            ModelBadge(model.remote, model.alias, nyxCard)
+                            Spacer(Modifier.width(8.dp))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(model.label(), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                ModelCapabilitiesRow(model)
+                            }
+                            if (drawing || model.chatCandidate()) {
+                                val selected = if (drawing) options.imageModel else options.global
+                                RadioButton(
+                                    selected == model.id,
+                                    {
+                                        vm.app.edit { if (drawing) it.copy(imageModel = model.id) else it.copy(global = model.id) }
+                                    },
+                                    enabled = providers.any { it.id == model.provider && it.enabled },
+                                    modifier = Modifier.testTag("nyx-default-${model.id}"),
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
+    }
+    val editingTarget = editModelId?.let { targetId -> models.find { it.id == targetId } }
+    if (editingTarget != null) {
+        ModelEditor(vm, editingTarget, models) { editModelId = null }
     }
 }
 
@@ -836,7 +877,10 @@ private fun RemoteModelsSheet(
             ) {
                 ModelBadge(item.name, item.displayName.orEmpty(), provider)
                 Spacer(Modifier.width(8.dp))
-                Text(item.displayName ?: item.name, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(item.displayName ?: item.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    ModelCapabilitiesRow(remember(item, provider.id) { item.update(Model(provider = provider.id, remote = item.name)) })
+                }
             }
         }
         if (filtered.size > 60) Text("显示前 60 项，请输入关键词筛选", style = MaterialTheme.typography.bodySmall)
@@ -865,11 +909,15 @@ private fun Capability(label: String, auto: Boolean?, override: Boolean?, set: (
 
 @Composable
 private fun ModelEditor(vm: Workspace, initial: Model, models: List<Model>, close: () -> Unit) {
+    val catalogRev by ModelRegistry.revision.collectAsState()
     var model by remember { mutableStateOf(initial) }
     var window by remember { mutableStateOf(model.window.takeIf { it > 0 }?.toString().orEmpty()) }
     val parsedWindow = if (window.isBlank()) 0 else window.positiveWindow()
     val windowError = "上下文窗口请留空或填写 1 到 2147483647 的整数"
     val existing = models.any { it.id == model.id }
+    val isManagedNyx = model.provider.startsWith(NYX_PREFIX)
+    val inferredKindLabel = remember(model, catalogRev) { (model.inferredKind() ?: ModelKind.CHAT).label }
+    val autoWin = remember(model, catalogRev) { model.autoWindowValue() }
     val scope = rememberCoroutineScope()
     Sheet(
         title = "配置模型",
@@ -897,14 +945,21 @@ private fun ModelEditor(vm: Workspace, initial: Model, models: List<Model>, clos
             }
         },
     ) {
-        if (!existing) Field("模型 ID", model.remote) { model = model.copy(remote = it.trim()) }
-        else Text(model.remote, fontWeight = FontWeight.Bold)
-        Field("显示名称（可选）", model.alias) { model = model.copy(alias = it) }
+        if (isManagedNyx) {
+            Text(model.label(), fontWeight = FontWeight.Bold)
+            if (model.alias.isNotBlank() && model.alias != model.remote) {
+                Text(model.remote, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        } else {
+            if (!existing) Field("模型 ID", model.remote) { model = model.copy(remote = it.trim()) }
+            else Text(model.remote, fontWeight = FontWeight.Bold)
+            Field("显示名称（可选）", model.alias) { model = model.copy(alias = it) }
+        }
         Text("模型类型")
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             for (kind in listOf(null) + ModelKind.entries)
                 FilterChip(model.kind == kind, { model = model.copy(kind = kind) },
-                    { Text(kind?.label ?: "自动 · " + (model.inferredKind() ?: ModelKind.CHAT).label) })
+                    { Text(kind?.label ?: "自动 · $inferredKindLabel") })
         }
         if (model.isDrawing()) {
             Text("绘图模型可在默认生图模型或助手绘图设置中选择。")
@@ -922,20 +977,27 @@ private fun ModelEditor(vm: Workspace, initial: Model, models: List<Model>, clos
         Field("上下文窗口，留空为未知", window) { window = it }
         if (parsedWindow == null) Text(windowError, color = MaterialTheme.colorScheme.error,
             style = MaterialTheme.typography.bodySmall)
-        Capability("图片输入", model.autoVision ?: knownVision(model.remote), model.vision) {
+        else if (window.isBlank() && autoWin != null) {
+            Text(
+                "自动识别上下文窗口：${formatContextWindow(autoWin.toLong())}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Capability("图片输入", remember(model, catalogRev) { model.autoVisionValue() }, model.vision) {
             model = model.copy(vision = it)
         }
         Capability(
             "推理",
-            model.autoReasoning ?: model.remote.inferredReasoning(),
+            remember(model, catalogRev) { model.autoReasoningValue() },
             model.reasoning,
         ) {
             model = model.copy(reasoning = it)
         }
-        Capability("音频输入", model.copy(audio = null).canHear(), model.audio) { model = model.copy(audio = it) }
-        Capability("视频输入", model.copy(video = null).canWatch(), model.video) { model = model.copy(video = it) }
+        Capability("音频输入", remember(model, catalogRev) { model.autoAudioValue() }, model.audio) { model = model.copy(audio = it) }
+        Capability("视频输入", remember(model, catalogRev) { model.autoVideoValue() }, model.video) { model = model.copy(video = it) }
         Text("Gemini 支持音视频，Chat Completions 仅支持 MP3 和 WAV。请按具体模型能力设置。", style = MaterialTheme.typography.bodySmall)
-        Capability("调用工具", model.autoTools ?: true.takeIf { model.remote.startsWith("gpt-4") }, model.tools) {
+        Capability("调用工具", remember(model, catalogRev) { model.autoToolsValue() }, model.tools) {
             model = model.copy(tools = it)
         }
     }

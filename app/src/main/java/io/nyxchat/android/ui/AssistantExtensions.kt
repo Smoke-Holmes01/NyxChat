@@ -18,6 +18,11 @@ internal fun AssistantExtensions(vm: Workspace, owner: Assistant) {
     val tools = remember(owner.enabledTools) { owner.localTools() }
     val skills = remember(owner.skillsJson) { owner.skills() }
     val servers = remember(owner.mcp) { owner.servers() }
+    val builtinRev by BuiltinSkills.revision.collectAsState()
+    val builtins = remember(owner.id, owner.skillsJson, builtinRev) {
+        val shadowed = skills.mapTo(HashSet()) { it.name.lowercase() } + skills.mapTo(HashSet()) { it.id.lowercase() }
+        BuiltinSkills.all(vm.app).filter { it.id.lowercase() !in shadowed && it.name.lowercase() !in shadowed }
+    }
     fun change(update: (Assistant) -> Assistant) {
         vm.engine.run {
             vm.app.db.runInTransaction {
@@ -30,6 +35,16 @@ internal fun AssistantExtensions(vm: Workspace, owner: Assistant) {
         TopBackBar("扩展功能", onBack = { vm.navigateBack() })
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (builtins.isNotEmpty()) {
+                val enabledBuiltins = builtins.count { BuiltinSkills.isEnabled(vm.app, owner.id, it.id) }
+                item { SectionTitle("内置 Skill · $enabledBuiltins/${builtins.size}") }
+                items(builtins, key = { "builtin-skill-${it.id}" }) { item ->
+                    val checked = BuiltinSkills.isEnabled(vm.app, owner.id, item.id)
+                    ExtensionChoice(item.name, item.description, checked) { next ->
+                        BuiltinSkills.setEnabled(vm.app, owner.id, item.id, next)
+                    }
+                }
+            }
             item { SectionTitle("Skill · ${skills.count { it.enabled }}/${skills.size}") }
             if (skills.isEmpty()) item { NoExtensions("Skill") }
             items(skills, key = { "skill-${it.id}" }) { item ->

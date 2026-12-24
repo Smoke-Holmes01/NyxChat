@@ -29,6 +29,12 @@ fun SkillsPanel(vm: Workspace, owner: Assistant) {
     var job by remember { mutableStateOf<Job?>(null) }
     val loading = job != null
     val list = remember(owner.skillsJson) { owner.skills() }
+    val builtinRev by BuiltinSkills.revision.collectAsState()
+    val builtins = remember(owner.id, owner.skillsJson, builtinRev) {
+        val shadowed = list.mapTo(HashSet()) { it.name.lowercase() } + list.mapTo(HashSet()) { it.id.lowercase() }
+        BuiltinSkills.all(vm.app).filter { it.id.lowercase() !in shadowed && it.name.lowercase() !in shadowed }
+    }
+    var previewBuiltin by remember { mutableStateOf<SkillPack?>(null) }
     val scope = rememberCoroutineScope()
     fun change(expected: SkillPack?, saved: SkillPack?) {
         fun replace(items: List<SkillPack>): List<SkillPack> {
@@ -60,6 +66,32 @@ fun SkillsPanel(vm: Workspace, owner: Assistant) {
             if (uri.scheme != "content") throw Problem("请选择系统文件管理器中的文件")
             vm.app.contentResolver.openInputStream(uri)?.use(::importSkill) ?: throw Problem("无法读取文件")
         }
+    }
+    if (builtins.isNotEmpty()) {
+        Panel {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("内置技能", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                CapabilityTag("官方手册", MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.primary)
+            }
+            Text("默认启用，读取内置只读手册免弹窗审批；模型不支持工具时自动跳过。", style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            builtins.forEach { builtin ->
+                val on = remember(owner.id, builtin.id, builtinRev) {
+                    BuiltinSkills.isEnabled(vm.app, owner.id, builtin.id)
+                }
+                HorizontalDivider()
+                Toggle(builtin.name, on) { enabled ->
+                    BuiltinSkills.setEnabled(vm.app, owner.id, builtin.id, enabled)
+                }
+                Text(builtin.description, style = MaterialTheme.typography.bodySmall, maxLines = 4)
+                TextButton({ previewBuiltin = builtin }) {
+                    Text("查看手册 · ${builtin.files.size} 个附属文档")
+                }
+            }
+        }
+    }
+    previewBuiltin?.let { item ->
+        BuiltinSkillViewer(item) { previewBuiltin = null }
     }
     Panel {
         TextButton({ expanded = !expanded }) { Text("技能包 · 已启用 ${list.count { it.enabled }}/${list.size}  " + if (expanded) "收起" else "管理") }
@@ -165,5 +197,24 @@ private fun SkillEditor(initial: SkillPack, close: () -> Unit, save: (SkillPack)
         }
         OutlinedButton({ error = ""; file = "" }) { Text("添加附属文件") }
         if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
+    }
+}
+
+@Composable
+private fun BuiltinSkillViewer(skill: SkillPack, close: () -> Unit) {
+    var selectedPath by remember(skill.id) { mutableStateOf("SKILL.md") }
+    val allPaths = remember(skill) { listOf("SKILL.md") + skill.files.keys.sorted() }
+    val text = if (selectedPath == "SKILL.md") skill.body else skill.files[selectedPath].orEmpty()
+    Sheet("内置技能 · ${skill.name}", close) {
+        Text(skill.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            allPaths.forEach { p ->
+                FilterChip(selected = selectedPath == p, onClick = { selectedPath = p }, label = { Text(p) })
+            }
+        }
+        HorizontalDivider()
+        androidx.compose.foundation.text.selection.SelectionContainer {
+            Text(text, style = MaterialTheme.typography.bodySmall)
+        }
     }
 }

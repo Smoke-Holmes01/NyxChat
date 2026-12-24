@@ -2,7 +2,7 @@ package io.nyxchat.android
 
 import kotlinx.serialization.json.*
 
-enum class ModelKind(val label: String) { CHAT("对话"), IMAGE("绘图") }
+enum class ModelKind(val label: String) { CHAT("对话"), IMAGE("绘图"), OTHER("其他") }
 enum class ReplyFormat(val label: String, val instruction: String) {
     TEXT("纯文本", "回答使用纯文本，不要使用 Markdown 排版。"),
     MARKDOWN("Markdown", "请使用 Markdown 格式排版回答。"),
@@ -18,16 +18,43 @@ private val nonChatFamily = Regex(
     RegexOption.IGNORE_CASE
 )
 
-fun Model.inferredKind(): ModelKind? =
+fun Model.inferredKind(): ModelKind? {
     if (imageFamily.containsMatchIn(remote.substringAfterLast('/')) ||
-        (provider.startsWith(NYX_PREFIX) && imageFamily.containsMatchIn(alias))) ModelKind.IMAGE else null
+        (provider.startsWith(NYX_PREFIX) && imageFamily.containsMatchIn(alias))) return ModelKind.IMAGE
+    if (inferredProfile()?.imageOnlyOutput == true) return ModelKind.IMAGE
+    return null
+}
 
 internal fun Model.chatCandidate(): Boolean {
     val managed = provider.startsWith(NYX_PREFIX)
     if (!managed && kind != null) return kind == ModelKind.CHAT
-    return kind != ModelKind.IMAGE && inferredKind() == null &&
+    return kind != ModelKind.OTHER && kind != ModelKind.IMAGE && inferredKind() == null &&
         !nonChatFamily.containsMatchIn(remote.substringAfterLast('/')) &&
         (!managed || !nonChatFamily.containsMatchIn(alias))
+}
+
+internal fun Model.drawingCandidate(): Boolean =
+    isDrawing() || (kind == null && !provider.startsWith(NYX_PREFIX) && chatCandidate())
+
+internal fun Model.withNyxCapabilities(upstream: String): Model {
+    val source = copy(remote = upstream)
+    val profile = ModelRegistry.inspect(upstream)
+        ?: ModelRegistry.inspect(remote)
+        ?: alias.takeIf { it.isNotBlank() }?.let { ModelRegistry.inspect(it) }
+    val detected = when {
+        inferredKind() != null || source.inferredKind() != null || profile?.imageOnlyOutput == true -> ModelKind.IMAGE
+        !chatCandidate() || !source.chatCandidate() -> ModelKind.OTHER
+        else -> ModelKind.CHAT
+    }
+    return copy(
+        kind = detected,
+        window = window.takeIf { it > 0 } ?: (profile?.contextLength ?: 0).coerceAtLeast(0),
+        autoVision = profile?.vision,
+        autoReasoning = profile?.reasoning,
+        autoTools = profile?.tools,
+        autoAudio = profile?.audio,
+        autoVideo = profile?.video,
+    )
 }
 
 fun Model.isDrawing() = (kind ?: inferredKind()) == ModelKind.IMAGE

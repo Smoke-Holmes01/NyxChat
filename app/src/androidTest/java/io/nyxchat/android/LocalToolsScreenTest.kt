@@ -88,15 +88,16 @@ class LocalToolsScreenTest : LocalToolFixture() {
             ToolStep("lookup", "查找资料", "{}", "执行中"))
         val reply = message.copy(body = "## 查询结果\n**有两条记录**", trace = kotlinx.serialization.json.Json.encodeToString(trace))
         dao.put(reply)
-        find(hasText("查找资料 · 第 2 步") and hasText("执行中")).assertIsDisplayed()
-        find(hasText("查询结果\n有两条记录")).assertIsDisplayed()
+        find(hasText("查找资料")).assertIsDisplayed()
+        find(hasText("查询结果")).assertIsDisplayed()
+        find(hasText("有两条记录")).assertIsDisplayed()
         rule.onNodeWithText("12:30").assertDoesNotExist()
         rule.onNodeWithContentDescription("分享文字").assertDoesNotExist()
         dao.put(reply.copy(status = STOPPED))
-        find(hasText("工具调用 · 2 步") and hasText("已中断")).performClick()
-        find(hasText("1. 查询时间")).performClick()
-        find(hasText("12:30")).assertIsDisplayed()
         find(hasContentDescription("分享文字")).assertIsDisplayed()
+        find(hasText("已深度思考 · 调用了 2 个工具 · 已中断")).performClick()
+        find(hasText("查询时间")).performClick()
+        find(hasText("12:30")).assertIsDisplayed()
     }
 
     @Test fun streamingToolProgressSurvivesRecreationAndFinishesOnce() {
@@ -229,7 +230,7 @@ class LocalToolsScreenTest : LocalToolFixture() {
         }
         assertEquals("42", result().output)
         assertTrue("已完成：42" in server.requests.last())
-        find(hasText("JavaScript 计算") and hasText("已完成")).performSemanticsAction(SemanticsActions.OnClick)
+        find(hasText("JavaScript 计算")).performSemanticsAction(SemanticsActions.OnClick)
         find(hasText("结果"))
         find(hasText("42"))
     }

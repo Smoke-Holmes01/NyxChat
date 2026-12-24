@@ -12,8 +12,8 @@ android {
         applicationId = "io.nyxchat.android"
         minSdk = 26
         targetSdk = 37
-        versionCode = 54
-        versionName = "0.9.6"
+        versionCode = 55
+        versionName = "0.9.7"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures {

@@ -4,6 +4,18 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ProviderConfigTest {
+    @Test fun nyxCatalogRetainsOpaqueModelsAndSeparatesPickerRoles() {
+        val base = Model(provider = "nyxai-1-2", remote = "opaque", alias = "展示名")
+        val image = base.withNyxCapabilities("gemini-3.1-flash-image")
+        val other = base.withNyxCapabilities("text-embedding-3-small")
+        val chat = base.withNyxCapabilities("gpt-4o")
+        val catalog = listOf(image, other, chat)
+        assertEquals("opaque", image.remote)
+        assertEquals(listOf(chat), catalog.filter { it.chatCandidate() })
+        assertEquals(listOf(image), catalog.filter { it.drawingCandidate() })
+        assertTrue(base.copy(provider = "custom").drawingCandidate())
+    }
+
     @Test fun conversationPickerRejectsGenerationAndUtilityModels() {
         val base = Model(provider = "custom")
         for (id in listOf("gemini-3.1-flash-image", "gpt-image-1", "fal/flux.1",

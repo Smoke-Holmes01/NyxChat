@@ -21,6 +21,7 @@
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <!-- UsageStatsManager requires this declaration plus user-granted Usage Access (AppOps). -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <application
         android:name=".NyxApp"
         android:allowBackup="false"

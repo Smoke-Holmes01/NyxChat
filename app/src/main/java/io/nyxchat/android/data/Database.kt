@@ -55,7 +55,7 @@ data class Model(
     val output: ReplyFormat? = null,
 ) {
     fun label() = alias.ifBlank { remote }
-    fun canSee() = vision ?: autoVision ?: knownVision(remote)
+    fun canSee(): Boolean? = vision ?: autoVisionValue()
 }
 
 @Entity

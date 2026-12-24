@@ -42,6 +42,8 @@ class NyxApp : Application() {
     private val staging by lazy { java.io.File(noBackupFilesDir, "restore") }
     internal val draftFiles by lazy { Pictures(this, java.io.File(noBackupFilesDir, "draft-import")) }
     internal val backup by lazy { Backup(this, db, pictures, staging) }
+    internal val modelsDev by lazy { ModelsDevUpdater(this, api) }
+    internal val updater by lazy { AppUpdater(this, api, ::report) }
 
     internal suspend fun <T> storageAction(block: (Options) -> T): T = editing.withLock {
         val options = prefs.values.first()
@@ -58,6 +60,8 @@ class NyxApp : Application() {
                 it.isFile && it.lastModified() < System.currentTimeMillis() - 86_400_000L
             }?.forEach { it.delete() }
         }
+        updater.sweepTempFiles()
+        main.launch(Dispatchers.IO) { modelsDev.start() }
         draftFiles.sweep(emptyList())
         staging.mkdirs()
         staging.listFiles()?.forEach { it.delete() }

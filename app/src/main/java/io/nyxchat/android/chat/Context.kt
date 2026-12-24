@@ -4,15 +4,25 @@ class Problem(val detail: String, val serviceCode: String? = null) : Exception(d
 
 fun String.images(): List<String> = if (isEmpty()) emptyList() else split(',').filter { it.isNotEmpty() }
 
-fun knownVision(id: String): Boolean? {
-    val name = id.lowercase().substringAfterLast('/')
-    return when {
-        name.startsWith("gpt-4o") || name.startsWith("gpt-4.1") ||
-            name.startsWith("gpt-5") || name.contains("qwen2.5-vl") || name.startsWith("claude-3") -> true
-        name.startsWith("gpt-3.5") || name == "deepseek-reasoner" || name == "deepseek-chat" -> false
-        else -> null
-    }
-}
+fun knownVision(id: String): Boolean? = ModelRegistry.inspect(id)?.vision
+
+internal fun Model.inferredProfile(): ModelProfile? =
+    ModelRegistry.inspect(remote)
+        ?: if (provider.startsWith(NYX_PREFIX) && alias.isNotBlank()) ModelRegistry.inspect(alias) else null
+
+internal fun Model.autoVisionValue(): Boolean? = autoVision ?: inferredProfile()?.vision
+internal fun Model.autoReasoningValue(): Boolean? =
+    autoReasoning ?: inferredProfile()?.reasoning ?: remote.inferredReasoning()
+        ?: if (provider.startsWith(NYX_PREFIX)) alias.inferredReasoning() else null
+internal fun Model.autoToolsValue(): Boolean? = autoTools ?: inferredProfile()?.tools
+internal fun Model.autoAudioValue(): Boolean =
+    autoAudio ?: inferredProfile()?.audio
+        ?: (remote.inferredAudio() || (provider.startsWith(NYX_PREFIX) && alias.inferredAudio()))
+internal fun Model.autoVideoValue(): Boolean =
+    autoVideo ?: inferredProfile()?.video
+        ?: (remote.inferredVideo() || (provider.startsWith(NYX_PREFIX) && alias.inferredVideo()))
+internal fun Model.autoWindowValue(): Int? = inferredProfile()?.contextLength?.takeIf { it > 0 }
+fun Model.effectiveWindow(): Int = window.takeIf { it > 0 } ?: autoWindowValue() ?: 0
 
 fun selected(chat: Chat, assistant: Assistant, global: String?) = chat.model ?: assistant.model ?: global
 
@@ -30,7 +40,8 @@ fun resolve(model: Model?, provider: Provider?, hasPictures: Boolean, drawing: B
     if (model == null || provider == null || model.provider != provider.id || !provider.enabled)
         throw Problem("指定模型或服务商不可用，请检查配置或手动切换模型")
     if (!drawing && model.isDrawing()) throw Problem("不能用绘图模型进行对话，请切换模型或修改模型类型")
-    if (drawing && model.kind == ModelKind.CHAT) throw Problem("请选择绘图模型，或修改模型类型")
+    if (!drawing && !model.chatCandidate()) throw Problem("该模型不支持对话")
+    if (drawing && !model.drawingCandidate()) throw Problem("请选择绘图模型，或修改模型类型")
     if (hasPictures) model.imageInputProblem()?.let { throw Problem(it) }
     return Target(model, provider)
 }
@@ -102,7 +113,7 @@ fun Chat.label() = customTitle ?: title.ifBlank { "未发送的草稿" }
 
 fun Model?.supportsEffort() = this != null && canReason() == true
 
-fun Model.canReason(): Boolean? = reasoning ?: autoReasoning ?: remote.inferredReasoning()
+fun Model.canReason(): Boolean? = reasoning ?: autoReasoningValue()
 
 fun Chat.parameters(owner: Assistant, model: Model) = owner.copy(
     effort = (effort ?: owner.effort)?.takeIf { model.supportsEffort() && it != "default" }

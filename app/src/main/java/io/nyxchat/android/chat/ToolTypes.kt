@@ -37,7 +37,19 @@ fun Assistant.localTools(): Set<LocalTool> = enabledTools?.let { Json.decodeFrom
 fun Assistant.withTools(tools: Set<LocalTool>) = copy(enabledTools = tools.takeIf { it.isNotEmpty() }?.let { Json.encodeToString(it) })
 
 @Serializable
-data class ToolStep(val name: String, val title: String, val input: String, val status: String, val output: String = "")
+data class ToolStep(
+    val name: String,
+    val title: String,
+    val input: String,
+    val status: String,
+    val output: String = "",
+    val callId: String = "",
+    val startedAt: Long? = null,
+    val finishedAt: Long? = null,
+    val textOffset: Int = 0,
+    val thoughtSegment: String? = null,
+    val thoughtDurationMs: Long? = null,
+)
 internal const val TOOL_OUTPUT_LIMIT = 8000
 private const val PARTIAL_RESULT = "【工具结果过长，仅保留开头片段，末尾已省略】\n"
 

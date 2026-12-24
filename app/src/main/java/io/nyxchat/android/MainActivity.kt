@@ -336,6 +336,10 @@ fun Root(vm: Workspace) {
                 }
                 return@Surface
             }
+            LaunchedEffect(Unit) {
+                vm.app.updater.checkOnLaunch()
+            }
+            UpdateDialog(vm.app.updater)
             val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
             val drawerState = key(vm.approvalRoute) { rememberDrawerState(DrawerValue.Closed) }
             LaunchedEffect(drawerState.isOpen) {

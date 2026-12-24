@@ -26,6 +26,8 @@ fun AboutScreen(vm: Workspace) {
         "Marked" to "marked/LICENSE", "DOMPurify" to "dompurify/LICENSE", "DOMPurify · MPL" to "dompurify/LICENSE-MPL") }
     var reading by remember { mutableStateOf<String?>(null) }
     var copied by remember { mutableStateOf(false) }
+    val updateState by vm.app.updater.state.collectAsState()
+    val checkingUpdate = updateState is UpdateUiState.Checking
     Column(Modifier.fillMaxSize()) {
         TopBackBar("关于 NyxChat", onBack = vm::navigateBack)
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
@@ -34,8 +36,16 @@ fun AboutScreen(vm: Workspace) {
             SectionTitle("版本与系统")
             Panel {
                 SelectionContainer { Text(info) }
-                TextButton({ copied = copyText(vm.app, info) }) {
-                    Text(if (copied) "已复制" else "复制版本与系统信息")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton({ copied = copyText(vm.app, info) }) {
+                        Text(if (copied) "已复制" else "复制版本与系统信息")
+                    }
+                    TextButton(
+                        onClick = { vm.app.updater.checkManual() },
+                        enabled = !checkingUpdate,
+                    ) {
+                        Text(if (checkingUpdate) "正在检查更新…" else "检查更新")
+                    }
                 }
             }
             SectionTitle("开源许可")

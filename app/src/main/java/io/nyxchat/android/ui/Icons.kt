@@ -471,4 +471,158 @@ object NyxIcons {
     }
 
     val Brush: ImageVector by lazy { Edit }
+
+    val ChevronUp: ImageVector by lazy {
+        strokeVec("ChevronUp") {
+            strokePath(1.9f) {
+                moveTo(7f, 14.5f); lineTo(12f, 9.5f); lineTo(17f, 14.5f)
+            }
+        }
+    }
+
+    val AlertCircle: ImageVector by lazy {
+        strokeVec("AlertCircle") {
+            strokePath(1.8f) {
+                moveTo(12f, 4f); arcTo(8f, 8f, 0f, true, true, 11.99f, 4f); close()
+                moveTo(12f, 8f); verticalLineTo(12.6f)
+            }
+            fillPath {
+                moveTo(12f, 15.8f); arcTo(1.1f, 1.1f, 0f, true, true, 11.99f, 15.8f); close()
+            }
+        }
+    }
+
+    val IdeaBulb: ImageVector by lazy {
+        strokeVec("IdeaBulb") {
+            strokePath(1.75f) {
+                moveTo(9.2f, 15.2f)
+                quadTo(6.5f, 13.2f, 6.5f, 10f)
+                arcTo(5.5f, 5.5f, 0f, true, true, 17.5f, 10f)
+                quadTo(17.5f, 13.2f, 14.8f, 15.2f)
+                verticalLineTo(17f); horizontalLineTo(9.2f); close()
+                moveTo(9.8f, 19.8f); horizontalLineTo(14.2f)
+            }
+        }
+    }
+
+    val Clipboard: ImageVector by lazy {
+        strokeVec("Clipboard") {
+            strokePath(1.75f) {
+                moveTo(9f, 5.5f); horizontalLineTo(6.5f); verticalLineTo(19.5f); horizontalLineTo(17.5f); verticalLineTo(5.5f); horizontalLineTo(15f)
+                moveTo(9f, 4f); horizontalLineTo(15f); verticalLineTo(7f); horizontalLineTo(9f); close()
+                moveTo(9f, 11.5f); horizontalLineTo(15f)
+                moveTo(9f, 15f); horizontalLineTo(13.5f)
+            }
+        }
+    }
+
+    val Calendar: ImageVector by lazy {
+        strokeVec("Calendar") {
+            strokePath(1.75f) {
+                moveTo(4.5f, 6.5f); horizontalLineTo(19.5f); verticalLineTo(19.5f); horizontalLineTo(4.5f); close()
+                moveTo(4.5f, 10.5f); horizontalLineTo(19.5f)
+                moveTo(8.5f, 4f); verticalLineTo(7.5f)
+                moveTo(15.5f, 4f); verticalLineTo(7.5f)
+            }
+        }
+    }
+
+    val Code: ImageVector by lazy {
+        strokeVec("Code") {
+            strokePath(1.85f) {
+                moveTo(8.5f, 8f); lineTo(4.2f, 12f); lineTo(8.5f, 16f)
+                moveTo(15.5f, 8f); lineTo(19.8f, 12f); lineTo(15.5f, 16f)
+                moveTo(13.5f, 6.5f); lineTo(10.5f, 17.5f)
+            }
+        }
+    }
+
+    val MagicWand: ImageVector by lazy {
+        strokeVec("MagicWand") {
+            strokePath(1.75f) {
+                moveTo(4.5f, 19.5f); lineTo(15f, 9f)
+                moveTo(12.8f, 6.8f); lineTo(17.2f, 11.2f)
+                moveTo(17.5f, 3.8f); verticalLineTo(6.8f)
+                moveTo(16f, 5.3f); horizontalLineTo(19f)
+                moveTo(19.2f, 13.2f); verticalLineTo(15.6f)
+                moveTo(18f, 14.4f); horizontalLineTo(20.4f)
+            }
+        }
+    }
+
+    val Book: ImageVector by lazy {
+        strokeVec("Book") {
+            strokePath(1.75f) {
+                moveTo(12f, 6.5f); quadTo(8.5f, 5f, 4.5f, 6f); verticalLineTo(18.5f); quadTo(8.5f, 17.5f, 12f, 19f)
+                quadTo(15.5f, 17.5f, 19.5f, 18.5f); verticalLineTo(6f); quadTo(15.5f, 5f, 12f, 6.5f); close()
+                moveTo(12f, 6.5f); verticalLineTo(19f)
+            }
+        }
+    }
+
+    val FileDoc: ImageVector by lazy {
+        strokeVec("FileDoc") {
+            strokePath(1.75f) {
+                moveTo(6.5f, 4f); horizontalLineTo(14f); lineTo(17.5f, 7.5f); verticalLineTo(20f); horizontalLineTo(6.5f); close()
+                moveTo(14f, 4f); verticalLineTo(7.5f); horizontalLineTo(17.5f)
+                moveTo(9f, 11.5f); horizontalLineTo(15f)
+                moveTo(9f, 15f); horizontalLineTo(13.5f)
+            }
+        }
+    }
+
+    val FileEdit: ImageVector by lazy {
+        strokeVec("FileEdit") {
+            strokePath(1.75f) {
+                moveTo(13.5f, 4f); horizontalLineTo(6.5f); verticalLineTo(20f); horizontalLineTo(15.5f)
+                moveTo(13.5f, 16.8f); lineTo(18.8f, 11.5f); lineTo(20.5f, 13.2f); lineTo(15.2f, 18.5f); horizontalLineTo(13.5f); close()
+            }
+        }
+    }
+
+    val Download: ImageVector by lazy {
+        strokeVec("Download") {
+            strokePath(1.85f) {
+                moveTo(12f, 4.5f); verticalLineTo(15f)
+                moveTo(8f, 11.2f); lineTo(12f, 15.2f); lineTo(16f, 11.2f)
+                moveTo(5f, 19f); horizontalLineTo(19f)
+            }
+        }
+    }
+
+    val Table: ImageVector by lazy {
+        strokeVec("Table") {
+            strokePath(1.75f) {
+                moveTo(4f, 5.5f); horizontalLineTo(20f); verticalLineTo(18.5f); horizontalLineTo(4f); close()
+                moveTo(4f, 10f); horizontalLineTo(20f)
+                moveTo(4f, 14.2f); horizontalLineTo(20f)
+                moveTo(9.5f, 5.5f); verticalLineTo(18.5f)
+                moveTo(14.8f, 5.5f); verticalLineTo(18.5f)
+            }
+        }
+    }
+
+    val BubbleQuestion: ImageVector by lazy {
+        strokeVec("BubbleQuestion") {
+            strokePath(1.75f) {
+                moveTo(4.5f, 5.5f); horizontalLineTo(19.5f); verticalLineTo(15.5f); horizontalLineTo(10f)
+                lineTo(5.5f, 19f); verticalLineTo(15.5f); horizontalLineTo(4.5f); close()
+                moveTo(10.2f, 8.8f); arcTo(1.8f, 1.6f, 0f, true, true, 12.6f, 10.6f); lineTo(12f, 11.2f); verticalLineTo(12f)
+            }
+            fillPath {
+                moveTo(12f, 13.8f); arcTo(0.9f, 0.9f, 0f, true, true, 11.99f, 13.8f); close()
+            }
+        }
+    }
+
+    val RocketUpdate: ImageVector by lazy {
+        strokeVec("RocketUpdate") {
+            strokePath(1.75f) {
+                moveTo(12f, 3.8f); quadTo(16.5f, 7.5f, 16.2f, 14f); lineTo(12f, 16.5f); lineTo(7.8f, 14f); quadTo(7.5f, 7.5f, 12f, 3.8f); close()
+                moveTo(7.8f, 12.5f); lineTo(5f, 15.2f); lineTo(7.8f, 15.5f)
+                moveTo(16.2f, 12.5f); lineTo(19f, 15.2f); lineTo(16.2f, 15.5f)
+                moveTo(10.2f, 19.5f); lineTo(12f, 17.5f); lineTo(13.8f, 19.5f)
+            }
+        }
+    }
 }

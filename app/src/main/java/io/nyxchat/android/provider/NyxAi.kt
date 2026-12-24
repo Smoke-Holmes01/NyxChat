@@ -29,7 +29,8 @@ internal class NyxAi(private val app: NyxApp, private val api: OpenAI) {
     suspend fun authorize(p: Provider, url: HttpUrl): Request.Builder = withContext(Dispatchers.IO) {
         val userId = owner
         if (p.protocol != Protocol.CHAT || p.base != "$NYX_BASE/v1" ||
-            !p.id.startsWith("$NYX_PREFIX$userId-") || url.toString() !in setOf("$NYX_BASE/v1/chat/completions", "$NYX_BASE/v1/models"))
+            !p.id.startsWith("$NYX_PREFIX$userId-") || url.toString() !in setOf("$NYX_BASE/v1/chat/completions", "$NYX_BASE/v1/models",
+                "$NYX_BASE/v1/images/generations", "$NYX_BASE/v1/images/edits"))
             throw Problem("NyxAI 登录账号或服务地址不匹配，请刷新模型")
         val session = token()
         if (owner != userId) throw Problem("NyxAI 账号已切换，请重新选择模型")
@@ -77,15 +78,15 @@ internal class NyxAi(private val app: NyxApp, private val api: OpenAI) {
     suspend fun refresh(): Int = withContext(Dispatchers.IO) {
         lock.withLock {
             if (account == null) return@withLock 0
+            app.modelsDev.awaitLocalLoaded()
             val list = request("/v1/models", bearer = token()).getJSONArray("data")
             val incoming = List(list.length()) { i ->
                 val item = list.getJSONObject(i)
                 val provider = "$NYX_PREFIX$owner-${item.getLong("channel")}"
                 val remote = item.getString("id")
-                Model(id = "$provider-$remote", provider = provider, remote = remote, alias = item.getString("name"),
-                    autoVision = knownVision(item.getString("remote")))
-                    .takeIf { it.chatCandidate() && it.copy(remote = item.getString("remote")).chatCandidate() }
-            }.filterNotNull()
+                Model(id = "$provider-$remote", provider = provider, remote = remote, alias = item.getString("name"))
+                    .withNyxCapabilities(item.getString("remote"))
+            }
             sync(incoming)
             incoming.size
         }
@@ -105,14 +106,23 @@ internal class NyxAi(private val app: NyxApp, private val api: OpenAI) {
             }
             incoming.forEach { model ->
                 val previous = old[model.id]
-                val next = previous?.copy(alias = model.alias, kind = model.kind, autoVision = model.autoVision) ?: model
+                val next = previous?.copy(
+                    alias = model.alias,
+                    kind = if (model.kind != ModelKind.CHAT) model.kind else (previous.kind ?: model.kind),
+                    window = previous.window.takeIf { it > 0 } ?: model.window,
+                    autoVision = model.autoVision,
+                    autoReasoning = model.autoReasoning,
+                    autoTools = model.autoTools,
+                    autoAudio = model.autoAudio,
+                    autoVideo = model.autoVideo,
+                ) ?: model
                 if (previous != next) dao.put(next)
             }
         }
         app.edit { opts ->
             val selected = opts.global
-            if (selected == null || (selected.startsWith(NYX_PREFIX) && selected !in ids))
-                opts.copy(global = incoming.firstOrNull()?.id?.takeIf { enabled })
+            if (selected == null || (selected.startsWith(NYX_PREFIX) && incoming.none { it.id == selected && it.chatCandidate() }))
+                opts.copy(global = incoming.firstOrNull { it.chatCandidate() }?.id?.takeIf { enabled })
             else opts
         }
     }

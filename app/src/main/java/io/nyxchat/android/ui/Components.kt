@@ -353,9 +353,7 @@ fun CapabilityTag(
     }
 }
 
-fun Model.canTools(): Boolean? = tools ?: autoTools ?: remote.lowercase().let {
-    if (it.startsWith("gpt-4") || it.startsWith("gpt-5") || it.startsWith("claude-3") || it.startsWith("gemini-")) true else null
-}
+fun Model.canTools(): Boolean? = tools ?: autoToolsValue()
 
 fun formatContextWindow(window: Long): String = when {
     window < 0 -> "未知"
@@ -367,14 +365,20 @@ fun formatContextWindow(window: Long): String = when {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ModelCapabilitiesRow(model: Model) {
+    val catalogRev by ModelRegistry.revision.collectAsState()
     val tokens = LocalNyxTokens.current
     val scheme = MaterialTheme.colorScheme
+    val window = remember(model, catalogRev) { model.effectiveWindow() }
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         if (model.isDrawing()) {
             CapabilityTag("绘图", tokens.blueBg, tokens.blueFg)
+            return@FlowRow
+        }
+        if (!model.chatCandidate()) {
+            CapabilityTag("其他", tokens.blueBg, tokens.blueFg)
             return@FlowRow
         }
         CapabilityTag("对话", tokens.blueBg, tokens.blueFg)
@@ -388,7 +392,7 @@ fun ModelCapabilitiesRow(model: Model) {
         }
         if (model.canReason() == true) CapabilityTag("推理", scheme.primaryContainer, scheme.primary)
         if (model.canTools() == true) CapabilityTag("工具", tokens.amberBg, tokens.amberFg)
-        if (model.window > 0) CapabilityTag(formatContextWindow(model.window.toLong()), scheme.secondaryContainer, scheme.onSurfaceVariant)
+        if (window > 0) CapabilityTag(formatContextWindow(window.toLong()), scheme.secondaryContainer, scheme.onSurfaceVariant)
     }
 }
 
@@ -765,16 +769,23 @@ fun ModelChoice(
         Icon(NyxIcons.ChevronDown, null, modifier = Modifier.size(18.dp))
     }
     if (drawing && id != null) {
-        if (provider == null || !provider.enabled || !provider.protocol.supportsImagesApi || current?.kind == ModelKind.CHAT)
+        if (provider == null || !provider.enabled || !provider.protocol.supportsImagesApi || current?.drawingCandidate() != true)
             Text("此模型当前无法用于绘图，请更换或清除选择。", color = MaterialTheme.colorScheme.error)
     }
     if (show) {
-        if (!drawing) RefreshNyxModels(vm)
-        val available = if (drawing) providers.filter { it.enabled && !it.managedNyx && it.protocol.supportsImagesApi } else providers
-        val availableIds = available.map { it.id }.toSet()
+        RefreshNyxModels(vm)
         ModelPickerSheet(
-            providers = available,
-            models = models.filter { if (drawing) it.kind != ModelKind.CHAT && it.provider in availableIds else it.chatCandidate() },
+            providers = providers,
+            models = models,
+            modelIssue = { model, source ->
+                when {
+                    !source.enabled -> "服务商已停用"
+                    drawing && !source.protocol.supportsImagesApi -> "需要兼容 OpenAI Images 的接口"
+                    drawing && !model.drawingCandidate() -> "不适用于绘图"
+                    !drawing && !model.chatCandidate() -> "不适用于对话"
+                    else -> null
+                }
+            },
             emptyMessage = if (drawing) "未找到可选模型。请启用兼容 OpenAI Images 的服务商，并将模型类型设为绘图或自动。" else null,
             selectedId = id,
             allowClear = allowClear,

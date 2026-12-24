@@ -43,7 +43,11 @@ class NyxAiTest {
             rule.onNode(hasSetTextAction() and hasText("密码")).performTextInput(password)
             rule.onNodeWithTag("nyxai-submit").performScrollTo().performClick()
             rule.waitUntil(15000) { vm.models.value.any { it.alias=="Demo Chat" } }
-            val model = vm.models.value.single { it.provider.startsWith(NYX_PREFIX) }
+            val catalog = vm.models.value.filter { it.provider.startsWith(NYX_PREFIX) }
+            val model = catalog.single { it.chatCandidate() }
+            val art = catalog.single { it.drawingCandidate() }
+            assertEquals("Demo Art", art.label())
+            assertEquals(3, catalog.size)
             val provider = vm.dao.provider(model.provider)!!
             assertEquals("", Vault.open(provider))
             assertEquals(user, NyxAi(app, testApi).account)
@@ -58,11 +62,22 @@ class NyxAiTest {
             val reply = runBlocking { testApi.complete(target,"",listOf(Line(USER,"hello")),true).toList() }
             assertEquals("Nyx test",reply.joinToString("") { it.text })
             assertEquals(15L,reply.mapNotNull { it.tokens }.last())
+            runBlocking {
+                val targetArt = Target(art, provider)
+                val (first, usage) = testApi.draw(targetArt, Drawing("demo", emptyList(), ""), app.pictures)
+                try {
+                    assertEquals(10L, usage.tokens)
+                    val ref = NumberedImage(1, first, "test", 1L, true)
+                    val (edited, _) = testApi.draw(targetArt, Drawing("edit", listOf(ref to "subject"), ""), app.pictures)
+                    assertTrue(app.pictures.file(edited).length() > 0)
+                    app.pictures.file(edited).delete()
+                } finally { app.pictures.file(first).delete() }
+            }
             rule.onNodeWithText("退出登录").performScrollTo().performClick()
             rule.waitUntil(12000) { client.account == null && vm.models.value.none { it.provider.startsWith(NYX_PREFIX) } }
             runBlocking {
                 client.login(user,password,false)
-                assertEquals(1,client.refresh())
+                assertEquals(3,client.refresh())
                 assertTrue(client.logout())
             }
         } finally {

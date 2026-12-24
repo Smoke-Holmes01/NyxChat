@@ -18,6 +18,10 @@ internal sealed class SaveFile(val name: String, val mime: String, val success: 
         override suspend fun write(out: OutputStream, app: NyxApp) = out.write(block.body.toByteArray())
     }
 
+    class TableCsv(private val csv: String) : SaveFile("NyxChat-table.csv", "text/csv", "表格已导出") {
+        override suspend fun write(out: OutputStream, app: NyxApp) = out.write(csv.toByteArray(Charsets.UTF_8))
+    }
+
     class Photo(private val photo: File) : SaveFile("NyxChat-${photo.name}", "image/jpeg", "图片已保存") {
         override suspend fun write(out: OutputStream, app: NyxApp) {
             if (!photo.isFile || photo.length() == 0L) throw Problem("图片已不可用")

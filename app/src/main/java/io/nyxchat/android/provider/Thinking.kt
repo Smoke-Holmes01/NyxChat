@@ -9,7 +9,7 @@ private val geminiLevel = Regex("""gemini-(3(\.[15678])?-flash(-lite)?|3\.1-pro|
 private val claudeAdaptive = Regex("""claude-(opus-4-[678]|sonnet-4-6|(opus|sonnet)-5(-5)?|haiku-5-5|(fable|mythos)-5(-[12])?|mythos-preview)(-\d{8})?""")
 
 private fun String.nativeMode(): EffortMode? {
-    val id = lowercase().removePrefix("models/")
+    val id = lowercase().removePrefix("models/").substringAfterLast('/')
     return when {
         geminiBudget.matches(id) -> EffortMode.GEMINI_BUDGET
         geminiLevel.matches(id) -> EffortMode.GEMINI_LEVEL

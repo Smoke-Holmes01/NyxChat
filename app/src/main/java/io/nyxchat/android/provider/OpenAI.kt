@@ -46,11 +46,18 @@ internal fun String.positiveWindow(): Int? = trim().takeIf { text ->
 
 data class Remote(val name: String, val window: Int?, val vision: Boolean?, val reasoning: Boolean?, val tools: Boolean?,
     val audio: Boolean? = null, val video: Boolean? = null, val displayName: String? = null) {
-    fun update(old: Model) = old.copy(
-        alias = old.alias.ifBlank { displayName.orEmpty() },
-        window = old.window.takeIf { it > 0 } ?: (window ?: 0).coerceAtLeast(0),
-        autoVision = vision, autoReasoning = reasoning, autoTools = tools, autoAudio = audio, autoVideo = video,
-    )
+    fun update(old: Model): Model {
+        val profile = ModelRegistry.inspect(name)
+        return old.copy(
+            alias = old.alias.ifBlank { displayName.orEmpty() },
+            window = old.window.takeIf { it > 0 } ?: (window ?: profile?.contextLength ?: 0).coerceAtLeast(0),
+            autoVision = vision ?: profile?.vision,
+            autoReasoning = reasoning ?: profile?.reasoning,
+            autoTools = tools ?: profile?.tools,
+            autoAudio = audio ?: profile?.audio,
+            autoVideo = video ?: profile?.video,
+        )
+    }
 }
 
 internal fun JsonObject.string(key: String) = (get(key) as? JsonPrimitive)?.contentOrNull

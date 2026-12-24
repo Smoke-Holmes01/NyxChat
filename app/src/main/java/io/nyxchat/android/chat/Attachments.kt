@@ -93,8 +93,13 @@ fun File.checkMedia() {
 fun Protocol.accepts(kind: MediaKind) = geminiFormat ||
     this == Protocol.CHAT && (kind == MediaKind.MP3 || kind == MediaKind.WAV)
 
-fun Model.canHear() = audio ?: autoAudio ?: remote.lowercase().let { it.startsWith("gemini-") || it.startsWith("gpt-audio") || it.startsWith("gpt-4o-audio") }
-fun Model.canWatch() = video ?: autoVideo ?: remote.startsWith("gemini-", ignoreCase = true)
+internal fun String.inferredAudio(): Boolean = lowercase().substringAfterLast('/').let {
+    it.startsWith("gemini-") || it.startsWith("gpt-audio") || it.startsWith("gpt-4o-audio")
+}
+internal fun String.inferredVideo(): Boolean = substringAfterLast('/').startsWith("gemini-", ignoreCase = true)
+
+fun Model.canHear() = audio ?: autoAudioValue()
+fun Model.canWatch() = video ?: autoVideoValue()
 
 private fun Target.mediaProblem(kind: MediaKind): String? = when {
     !provider.protocol.accepts(kind) -> "此协议不支持 ${kind.name} 输入，请更换模型或移除附件"

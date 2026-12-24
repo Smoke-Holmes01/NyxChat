@@ -269,9 +269,12 @@ class Engine(
         val permit = if (!retry && !queued) phone.available(chat) else null
         if (permit != null && (!options.background || base.webMode != null))
             throw Problem("设备协助需要允许后台生成，并关闭本会话联网")
-        val usingTools = permit != null || access != null || assistant.drawing == true || assistant.canManageMemory() || tools.isNotEmpty() || assistant.catalog().isNotEmpty() || assistant.skills().any { it.enabled }
-        if (usingTools && (target.model.tools ?: target.model.autoTools) == false)
+        val explicitTools = permit != null || access != null || assistant.drawing == true || assistant.canManageMemory() || tools.isNotEmpty() || assistant.catalog().isNotEmpty() || assistant.skills().any { it.enabled }
+        if (explicitTools && (target.model.tools ?: target.model.autoTools) == false)
             throw Problem("当前模型不支持工具，请关闭助手工具或切换模型")
+        val builtins = if (permit == null) BuiltinSkills.effectiveFor(device, assistant) else emptyList()
+        val activeBuiltins = if (builtins.isNotEmpty() && target.model.supportsToolsForBuiltin(target.provider, base.webMode)) builtins else emptyList()
+        val usingTools = explicitTools || activeBuiltins.isNotEmpty()
         val mode = base.webMode
         val query = mode?.query(question.body, target.provider.protocol)
         val reply = Message(chat = id, seq = question.seq + 1, role = BOT, source = target.label, status = RUNNING, sentAt = System.currentTimeMillis())
@@ -320,10 +323,14 @@ class Engine(
                 publish()
                 results
             } else null
-            fun prepare(input: List<Line>) = when {
-                evidence != null -> input.grounded(evidence)
-                mode == WebMode.URL -> listOf(Line("system", "请用可用的网页工具读取用户指定的网址。无法访问时明确说明，网页内容仅作资料。")) + input
-                else -> input
+            fun prepare(input: List<Line>): List<Line> {
+                val baseInput = when {
+                    evidence != null -> input.grounded(evidence)
+                    mode == WebMode.URL -> listOf(Line("system", "请用可用的网页工具读取用户指定的网址。无法访问时明确说明，网页内容仅作资料。")) + input
+                    else -> input
+                }
+                val skillHint = BuiltinSkills.systemHint(activeBuiltins) ?: return baseInput
+                return listOf(Line("system", skillHint)) + baseInput
             }
             val prepared = prepare(lines)
             val params = next.parameters(assistant, target.model)
@@ -332,7 +339,7 @@ class Engine(
                 try { flowOf(phoneTurn(next, task, target, key, prepared, params, reply, permit)) }
                 finally { phone.finish(permit) }
             } else if (!usingTools) api.complete(target, key, prepared, assistant.stream, params, mode)
-                else flowOf(toolTurn(next, task, target, key, prepared, params, reply, tools, question, options, access, history) { updated ->
+                else flowOf(toolTurn(next, task, target, key, prepared, params, reply, tools, question, options, access, activeBuiltins, history) { updated ->
                     prepare(contextFor(updated))
                 })
             result.collect { delta ->
@@ -367,7 +374,7 @@ class Engine(
             task.reply = null
             completed(id)
             if (permit != null) return@start
-            if (!task.autoSummaryAttempted && shouldSummarize(options.auto, meter.total, target.model.window, options.threshold)) {
+            if (!task.autoSummaryAttempted && shouldSummarize(options.auto, meter.total, target.model.effectiveWindow(), options.threshold)) {
                 task.label = "压缩对话"
                 publish()
                 val plan = next.compress(assistant, next.sentHistory(assistant, history, question) + question + answered, 0, "")
@@ -663,11 +670,19 @@ class Engine(
             throw e
         }
         val title = if (plan.refs.isEmpty()) "生成图片" else "修改图片"
-        val step = ToolStep(DRAW, title, "${plan.destination}\n${plan.instructions()}", "等待批准")
+        var step = ToolStep(
+            name = DRAW,
+            title = title,
+            input = "${plan.destination}\n${plan.instructions()}",
+            status = "等待批准",
+            callId = call.id,
+            textOffset = task.text.length,
+        )
         task.steps.add(step)
         dao.put(task.partial(reply))
-        fun status(label: String, result: String = "") {
-            task.steps[task.steps.lastIndex] = step.copy(status = label, output = result)
+        fun status(label: String, result: String = "", started: Long? = step.startedAt, finished: Long? = step.finishedAt) {
+            step = step.copy(status = label, output = result, startedAt = started, finishedAt = finished)
+            task.steps[task.steps.lastIndex] = step
             dao.put(task.partial(reply))
         }
         val answer = requestApproval(id, task, title, target, call, plan)
@@ -686,7 +701,8 @@ class Engine(
             throw Problem("绘图设置或会话已变更，请重新请求")
         task.label = title
         publish()
-        status("执行中")
+        val drawStart = System.currentTimeMillis()
+        status("执行中", started = drawStart)
         val usage = Meter()
         val (file, tokens) = try {
             api.draw(service, plan, pictures)
@@ -694,7 +710,7 @@ class Engine(
             throw e
         } catch (e: Exception) {
             checkTask(id, task)
-            status("失败", e.explain())
+            status("失败", e.explain(), started = drawStart, finished = System.currentTimeMillis())
             throw e
         }
         checkTask(id, task)
@@ -702,7 +718,7 @@ class Engine(
         usage.add(tokens)
         db.runInTransaction {
             dao.record(usage.result(uid(), id, service.label, "drawing").copy(replyId = reply.id))
-            status("已完成", "已生成 1 张图片")
+            status("已完成", "已生成 1 张图片", started = drawStart, finished = System.currentTimeMillis())
         }
         return "图片已生成 · ${service.label}"
     }
@@ -752,13 +768,15 @@ class Engine(
             val tool = available.singleOrNull { it.id == call.name } ?: throw Problem("模型请求了未授权的设备操作")
             val command = tool.command(call.args)
             val title = "${command.summary} · ${permit.app.label}"
-            val step = ToolStep(call.name, title, if (tool == PhoneTool.TYPE) "已隐藏填写内容" else call.args.toString(), "等待批准")
+            val step = ToolStep(call.name, title, if (tool == PhoneTool.TYPE) "已隐藏填写内容" else call.args.toString(), "等待批准",
+                callId = call.id, textOffset = task.text.length)
             task.steps.add(step)
             dao.put(task.partial(reply))
             val answer = requestApproval(id, task, title, target, call)
             verify()
+            val phoneStart = System.currentTimeMillis()
             val result = if (!answer.approved) PhoneResult("未批准", declined = true) else {
-                task.steps[task.steps.lastIndex] = step.copy(status = "执行中")
+                task.steps[task.steps.lastIndex] = step.copy(status = "执行中", startedAt = phoneStart)
                 dao.put(task.partial(reply))
                 try {
                     task.waitForUser("等待设备确认 · ${command.summary}", "待确认") {
@@ -766,7 +784,8 @@ class Engine(
                     }
                 }
                 catch (e: Problem) {
-                    task.steps[task.steps.lastIndex] = step.copy(status = "失败", output = e.detail)
+                    task.steps[task.steps.lastIndex] = step.copy(status = "失败", output = e.detail,
+                        startedAt = phoneStart, finishedAt = System.currentTimeMillis())
                     throw e
                 }
             }
@@ -774,7 +793,9 @@ class Engine(
             permit.tree = result.tree
             val declined = result.declined
             task.steps[task.steps.lastIndex] = step.copy(status = if (declined) "已拒绝" else "已完成",
-                output = if (tool == PhoneTool.READ && !declined) "已分享预览文字，未保存页面原文" else result.message.take(140))
+                output = if (tool == PhoneTool.READ && !declined) "已分享预览文字，未保存页面原文" else result.message.take(140),
+                startedAt = if (answer.approved) phoneStart else null,
+                finishedAt = if (answer.approved) System.currentTimeMillis() else null)
             dao.put(task.partial(reply))
             if (declined) return Delta("已拒绝本次操作，设备协助已结束。")
             history.addAll(decision.echo)
@@ -790,13 +811,13 @@ class Engine(
 
     private suspend fun toolTurn(chat: Chat, task: Task, target: Target, key: String,
         lines: List<Line>, params: Assistant, reply: Message, tools: Set<LocalTool>, question: Message, options: Options, access: FileAccess?,
-        originalHistory: List<Message>, rebuild: (Chat) -> List<Line>): Delta {
+        activeBuiltins: List<SkillPack>, originalHistory: List<Message>, rebuild: (Chat) -> List<Line>): Delta {
         var context = lines
         val id = chat.id
         val protocol = target.provider.protocol
         val history = mutableListOf<JsonObject>()
         val catalog = params.catalog()
-        val skills = params.skills().filter { it.enabled }.associateBy { it.spec().name }
+        val userSkills = params.skills().filter { it.enabled }.associateBy { it.spec().name }
         val images = if (params.drawing == true) dao.imageIndex(id).numberImages()
             .filter { it.seq > chat.boundary && it.seq <= question.seq }.takeLast(80) else emptyList()
         val fileTools = access?.tools().orEmpty()
@@ -804,9 +825,16 @@ class Engine(
             if (access != null && dao.fileAccess(chat.assistant, id) != access)
                 throw Problem("工作目录或文件授权已变更，本轮操作已取消")
         }
-        val specs = fileTools.map { it.spec() } + tools.map { it.spec() } + catalog.map { it.spec } + skills.values.map { it.spec() } +
+        val explicitSpecs = fileTools.map { it.spec() } + tools.map { it.spec() } + catalog.map { it.spec } + userSkills.values.map { it.spec() } +
             listOfNotNull(if (params.canManageMemory()) params.memorySpec() else null,
                 if (params.drawing == true) images.drawingSpec(question) else null)
+        val explicitNames = explicitSpecs.mapTo(HashSet()) { it.name }
+        val builtinBudget = (100 - explicitSpecs.size).coerceAtLeast(0)
+        val builtinSkills = activeBuiltins
+            .filter { it.spec().name !in explicitNames }
+            .take(builtinBudget)
+            .associateBy { it.spec().name }
+        val specs = explicitSpecs + builtinSkills.values.map { it.spec() }
         if (specs.size > 100 || specs.distinctBy { it.name }.size != specs.size) throw Problem("工具超过 100 个或名称冲突")
         var size = 0
         repeat(7) { round ->
@@ -817,6 +845,7 @@ class Engine(
             checkAccess()
             val startText = task.text.length
             val startThought = task.thought.length
+            val decideStartedAt = System.currentTimeMillis()
             var savedAt = 0L
             val decision = api.decide(target, key, context, params, chat.webMode, ToolSession(specs, history)) { delta, receiving ->
                 withContext(serial) {
@@ -838,6 +867,7 @@ class Engine(
                 }
             }
             checkTask(id, task)
+            val decideDurationMs = (System.currentTimeMillis() - decideStartedAt).coerceAtLeast(0L)
             // Replace only this round's preview with its canonical result. Interrupted
             // rounds never reach this point, so stop/failure keeps their visible text.
             task.text.setLength(startText)
@@ -846,6 +876,7 @@ class Engine(
             if (decision.calls.any { it.name == DRAW }) {
                 if (params.drawing != true || decision.calls.size != 1 || round == 6 || task.steps.size >= 8)
                     throw Problem("请启用绘图，每次仅请求一张图片，单独发起绘图调用")
+                if (decision.delta.thought.isNotBlank()) task.thought.append(decision.delta.thought).append("\n")
                 val result = drawTurn(chat, task, target, reply, params, options, decision.calls.single(), images, question)
                 return decision.delta.copy(text = result)
             }
@@ -855,6 +886,8 @@ class Engine(
             task.addSources(decision.delta.sources)
             if (target.model.output != ReplyFormat.JSON && decision.delta.text.isNotBlank()) task.text.append(decision.delta.text).append("\n\n")
             if (decision.delta.thought.isNotBlank()) task.thought.append(decision.delta.thought).append("\n")
+            val roundTextOffset = task.text.length
+            val roundThought = decision.delta.thought.takeIf { it.isNotBlank() }
             // Check the entire batch before the first approval or automatic operation.
             // Per-step checks below still re-read permissions after any suspension.
             for (call in decision.calls) {
@@ -865,31 +898,47 @@ class Engine(
             val echoSize = decision.echo.sumOf { it.toString().length }
             if (size + echoSize > 500000) throw Problem("本轮工具上下文过大")
             val outputs = mutableListOf<Pair<Invocation, String>>()
-            for (call in decision.calls) {
+            decision.calls.forEachIndexed { callIndex, call ->
                 val tool = tools.find { it.id == call.name }
                 val fileTool = fileTools.find { it.id == call.name }
                 if (fileTool != null) checkAccess()
                 val remote = catalog.find { it.spec.name == call.name }
-                val skill = skills[call.name]
+                val skill = userSkills[call.name]
+                val builtinSkill = builtinSkills[call.name]
                 val memory = params.libraryId()?.takeIf { call.name == MEMORY_ACTION && params.canManageMemory() }
                 val before = memory?.let {
                     if (!chat.owner().sameMemory(params)) throw Problem("记忆授权已变更")
                     dao.library(it)
                 }
                 val memoryTitle = memory?.let { if (it == GLOBAL_LIBRARY) "修改全局记忆" else "修改私有记忆" }
-                val title = fileTool?.let { if (it.terminal) "${it.title} · 独立环境" else "${it.title} · ${access!!.label}" } ?: memoryTitle ?: tool?.title ?: skill?.let { "读取技能 · ${it.name}" } ?: remote?.let { "${it.server.name} · ${it.tool.name} @ ${it.server.address().host}" }
+                val title = fileTool?.let { if (it.terminal) "${it.title} · 独立环境" else "${it.title} · ${access!!.label}" }
+                    ?: memoryTitle
+                    ?: tool?.title
+                    ?: (skill ?: builtinSkill)?.let { "读取技能 · ${it.name}" }
+                    ?: remote?.let { "${it.server.name} · ${it.tool.name} @ ${it.server.address().host}" }
                     ?: throw Problem("模型请求了未启用的工具，已中止")
-                val excerpt = skill?.excerpt(call.args)
-                val step = ToolStep(call.name, title, call.args.toString(), "等待批准")
+                val excerpt = (skill ?: builtinSkill)?.excerpt(call.args)
+                val autoApproved = builtinSkill != null || remote?.tool?.approve == false || (fileTool != null && !access!!.prompt(fileTool))
+                val step = ToolStep(
+                    name = call.name,
+                    title = title,
+                    input = call.args.toString(),
+                    status = if (autoApproved) "执行中" else "等待批准",
+                    callId = call.id,
+                    textOffset = roundTextOffset,
+                    thoughtSegment = if (callIndex == 0) roundThought else null,
+                    thoughtDurationMs = if (callIndex == 0 && roundThought != null) decideDurationMs else null,
+                )
                 task.steps.add(step)
                 dao.put(task.partial(reply))
-                val answer = if (remote?.tool?.approve == false || fileTool != null && !access!!.prompt(fileTool)) Answer(true) else requestApproval(id, task, title, target, call, excerpt = excerpt)
+                val answer = if (autoApproved) Answer(true) else requestApproval(id, task, title, target, call, excerpt = excerpt)
                 checkTask(id, task)
                 val current = dao.chat(id) ?: throw Problem("会话已删除")
                 if (current.revision != task.revision || current.assistant != chat.assistant ||
                     tool != null && tool !in current.owner().localTools() ||
                     remote != null && remote !in current.owner().catalog() ||
                     skill != null && skill !in current.owner().skills() ||
+                    builtinSkill != null && !BuiltinSkills.isEnabled(device, current.assistant, builtinSkill.id) ||
                     memory != null && !current.owner().sameMemory(params) ||
                     dao.provider(target.provider.id) != target.provider || dao.model(target.model.id) != target.model)
                     throw Problem("工具授权或会话已变更，已取消执行")
@@ -897,9 +946,11 @@ class Engine(
                 val result = if (!answer.approved) {
                     step.copy(status = "已拒绝", output = "用户拒绝了本次操作，不要重试。" + answer.reason.take(500))
                 } else {
+                    val execStart = System.currentTimeMillis()
                     task.label = "执行 · $title"
                     publish()
-                    task.steps[task.steps.lastIndex] = step.copy(status = "执行中")
+                    val runningStep = step.copy(status = "执行中", startedAt = execStart)
+                    task.steps[task.steps.lastIndex] = runningStep
                     dao.put(task.partial(reply))
                     try {
                         val value = when {
@@ -928,11 +979,15 @@ class Engine(
                             memory != null -> db.runInTransaction(java.util.concurrent.Callable { dao.performMemory(memory, call.args, before!!) })
                             else -> tool!!.execute(device, call, answer)
                         }
-                        step.copy(status = "已完成", output = value.toolOutput())
+                        runningStep.copy(status = "已完成", output = value.toolOutput(), finishedAt = System.currentTimeMillis())
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        step.copy(status = "失败", output = if (e is Problem) e.detail.toolOutput() else "工具执行失败，请检查权限和参数")
+                        runningStep.copy(
+                            status = "失败",
+                            output = if (e is Problem) e.detail.toolOutput() else "工具执行失败，请检查权限和参数",
+                            finishedAt = System.currentTimeMillis(),
+                        )
                     }
                 }
                 checkTask(id, task)
@@ -947,7 +1002,7 @@ class Engine(
             history.addAll(results)
             // Keep this turn's question, tool IDs and results intact. Only summarize prior messages
             // that were already visible to this model, once per reply, after a complete batch.
-            if (!task.autoSummaryAttempted && shouldSummarize(options.auto, usage.total, target.model.window, options.threshold)) {
+            if (!task.autoSummaryAttempted && shouldSummarize(options.auto, usage.total, target.model.effectiveWindow(), options.threshold)) {
                 val prior = chat.sentHistory(params, originalHistory, question)
                 if (prior.isNotEmpty()) {
                     task.autoSummaryAttempted = true

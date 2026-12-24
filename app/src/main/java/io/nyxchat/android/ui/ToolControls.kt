@@ -123,8 +123,8 @@ private fun LocalTools(vm: Workspace, owner: Assistant) {
 }
 
 @Composable
-fun ApprovalCard(vm: Workspace, approval: Approval) = key(approval.token) {
-    var show by remember(vm.approvalRoute) { mutableStateOf(true) }
+fun ApprovalCard(vm: Workspace, approval: Approval, reopenRequest: Int = 0) = key(approval.token) {
+    var show by remember(vm.approvalRoute, reopenRequest) { mutableStateOf(true) }
     var reject by remember { mutableStateOf(false) }
     var reason by remember { mutableStateOf("") }
     val readClip = approval.call.name == LocalTool.READ_CLIP.id
