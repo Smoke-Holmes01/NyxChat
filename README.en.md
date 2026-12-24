@@ -1,6 +1,6 @@
 # NyxChat for Android
 
-[中文](README.md) · [Download the signed APK](https://github.com/Smoke-Holmes01/NyxChat/releases/download/v0.9.6/NyxChat-0.9.6.apk) · [Release notes](https://github.com/Smoke-Holmes01/NyxChat/releases/tag/v0.9.6)
+[中文](README.md) · [Download the signed APK](https://github.com/Smoke-Holmes01/NyxChat/releases/download/v0.9.7/NyxChat-0.9.7.apk) · [Release notes](https://github.com/Smoke-Holmes01/NyxChat/releases/tag/v0.9.7)
 
 NyxChat is a native Kotlin and Jetpack Compose client for Android 8.0 and later. The interface is in Chinese. Bring your own provider credentials, configure different assistants, and switch models from the bottom left of the composer.
 

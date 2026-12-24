@@ -8,7 +8,7 @@
 
 Android 8.0+　·　Kotlin　·　Jetpack Compose　·　中文界面
 
-[**下载 v0.9.6 APK**](https://github.com/Smoke-Holmes01/NyxChat/releases/download/v0.9.6/NyxChat-0.9.6.apk)　·　[发布说明](https://github.com/Smoke-Holmes01/NyxChat/releases/tag/v0.9.6)　·　[首次使用](#首次使用)　·　[English](README.en.md)
+[**下载 v0.9.7 APK**](https://github.com/Smoke-Holmes01/NyxChat/releases/download/v0.9.7/NyxChat-0.9.7.apk)　·　[发布说明](https://github.com/Smoke-Holmes01/NyxChat/releases/tag/v0.9.7)　·　[首次使用](#首次使用)　·　[English](README.en.md)
 
 </div>
 
@@ -24,7 +24,7 @@ NyxChat 是一款原生 Android AI 聊天客户端。你可以在同一个会话
 
 ## 首次使用
 
-1. 在 [Releases](https://github.com/Smoke-Holmes01/NyxChat/releases) 下载名为 <code>NyxChat-0.9.6.apk</code> 的文件。安装一个 APK 即可，终端按需启用。
+1. 在 [Releases](https://github.com/Smoke-Holmes01/NyxChat/releases) 下载名为 <code>NyxChat-0.9.7.apk</code> 的文件。安装一个 APK 即可，终端按需启用。
 2. 打开侧栏，进入 **设置 → 模型服务商**。选一个品牌模板，填写自己的 API 密钥。使用自建网关时，点右上角「添加」，选择匹配的协议并核对 HTTPS 地址。
 3. 保存服务商配置，在模型列表中拉取模型，或按服务商给出的模型 ID 手动添加。选择一个对话模型，设为全局默认。
 4. 回到聊天页，点输入框左下角切换模型。旁边的星形按钮可以调整思考强度，松手即保存。具体可用档位取决于模型。
